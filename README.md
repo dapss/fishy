@@ -190,6 +190,10 @@ Optional settings for running all day:
 - **Keep running when closed** minimizes to the system tray instead of quitting (hover the tray icon to see your balance, or right-click to quit).
 - **Start with Windows** launches the tank automatically at login.
 
+Looks:
+- **Water light** (on by default) adds slow light rays from the surface, deeper water toward the sand and a shimmer on the sand. It costs well under a millisecond per frame.
+- **Retro screen** (off by default) adds scanlines and a soft glow around bright characters, like an old monitor.
+
 ## Controls
 
 ### Mouse

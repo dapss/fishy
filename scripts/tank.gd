@@ -172,6 +172,16 @@ var _glyphs_for := Vector2i(-1, -1)
 var _tint_img: Image
 var _tint_tex: ImageTexture
 
+# Effects (settings): light in the water, and an old-monitor look.
+# With water light on, the water and the sand row are painted in marker
+# colors that water.gdshader turns into light.
+const WATER_MARK := Color(1.0 / 255.0, 2.0 / 255.0, 3.0 / 255.0)
+const SAND_MARK := Color(3.0 / 255.0, 2.0 / 255.0, 1.0 / 255.0)
+var water_fx := false
+var retro_fx := false
+var _water_mat: ShaderMaterial
+var _retro: ColorRect
+
 var hovered: Fish = null
 var mouse_cell := Vector2(-100, -100)
 var time := 0.0
@@ -197,6 +207,14 @@ func _ready() -> void:
 		})
 	_dirt_layer = _make_layer(_draw_dirt_layer)
 	_top_layer = _make_layer(_draw_top)
+	_water_mat = ShaderMaterial.new()
+	_water_mat.shader = load("res://scripts/water.gdshader")
+	_retro = ColorRect.new()
+	_retro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_retro.material = ShaderMaterial.new()
+	(_retro.material as ShaderMaterial).shader = load("res://scripts/retro.gdshader")
+	_retro.visible = false
+	add_child(_retro)
 	_recalc_grid()
 	resized.connect(_recalc_grid)
 
@@ -229,6 +247,7 @@ func _recalc_grid() -> void:
 	cols = max(MIN_COLS, int(size.x / cell.x))
 	rows = max(MIN_ROWS, int(size.y / cell.y))
 	origin = ((size - Vector2(cols, rows) * cell) * 0.5).floor()
+	_fit_effects()
 	for f in fishes:
 		f.pos = _clamp_fish(f, f.pos)
 		f.target = _clamp_fish(f, f.target)
@@ -242,6 +261,39 @@ func _recalc_grid() -> void:
 		var lane := _snail_lane(i)
 		snails[i].x = clamp(snails[i].x, max(1.0, lane.x - 1.0), min(cols - 4.0, max(lane.x - 1.0, lane.y - 2.0)))
 		snails[i].target = null
+
+
+func set_effects(water: bool, retro: bool) -> void:
+	water_fx = water
+	retro_fx = retro
+	material = _water_mat if water else null
+	_fit_effects()
+
+
+# Tell the shaders where the water, the sand and the glass are.
+func _fit_effects() -> void:
+	if _water_mat == null:
+		return
+	if water_fx:
+		var wr := Rect2(origin + Vector2(cell.x, cell.y), Vector2((cols - 2) * cell.x, (sand_row() - 1) * cell.y))
+		_water_mat.set_shader_parameter("water_rect", Vector4(wr.position.x, wr.position.y, wr.size.x, wr.size.y))
+		_water_mat.set_shader_parameter("sand_top", origin.y + sand_row() * cell.y)
+		_water_mat.set_shader_parameter("sand_h", cell.y)
+		_water_mat.set_shader_parameter("cell_h", cell.y)
+		_water_mat.set_shader_parameter("top_col", _rgb(C_WATER_TOP))
+		_water_mat.set_shader_parameter("bottom_col", _rgb(C_WATER_BOTTOM))
+		_water_mat.set_shader_parameter("bg_col", _rgb(C_BG))
+		_water_mat.set_shader_parameter("water_mark", _rgb(WATER_MARK))
+		_water_mat.set_shader_parameter("sand_mark", _rgb(SAND_MARK))
+	_retro.visible = retro_fx
+	if retro_fx:
+		_retro.position = origin
+		_retro.size = Vector2(cols, rows) * cell
+		(_retro.material as ShaderMaterial).set_shader_parameter("line_px", maxf(2.0, roundf(cell.y / 6.0)))
+
+
+func _rgb(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
 
 
 func sand_row() -> int:
@@ -1575,6 +1627,11 @@ func _water_color(y: float) -> Color:
 	return C_WATER_TOP.lerp(C_WATER_BOTTOM, t)
 
 
+# What to paint water with: the marker when the shader lights it.
+func _water_fill(y: float) -> Color:
+	return WATER_MARK if water_fx else _water_color(y)
+
+
 func _draw() -> void:
 	if font == null:
 		return
@@ -1584,7 +1641,9 @@ func _draw() -> void:
 	var water_rows := sand_row() - 1
 	for r in water_rows:
 		draw_rect(Rect2(origin + Vector2(cell.x, (r + 1) * cell.y), Vector2((cols - 2) * cell.x, cell.y)),
-			_water_color(r + 1))
+			_water_fill(r + 1))
+	if water_fx:
+		draw_rect(Rect2(origin + Vector2(cell.x, sand_row() * cell.y), Vector2((cols - 2) * cell.x, cell.y)), SAND_MARK)
 
 	# Drifting specks in the water.
 	for m in motes:
@@ -1892,7 +1951,7 @@ func _draw_fish(f: Fish) -> void:
 		var last := row.rstrip(" ").length()
 		if last > first:
 			_ci.draw_rect(Rect2(origin + Vector2((f.pos.x + first) * cell.x, y * cell.y),
-				Vector2((last - first) * cell.x, cell.y)), _water_color(y))
+				Vector2((last - first) * cell.x, cell.y)), _water_fill(y))
 		var base := origin + Vector2(f.pos.x * cell.x, y * cell.y + ascent)
 		for i in row.length():
 			var ch := row[i]

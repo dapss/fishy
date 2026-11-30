@@ -1642,6 +1642,7 @@ func _apply_settings() -> void:
 	tank.transparent_outside = v.transparent
 	tank.dirt_enabled = v.dirt
 	tank.deaths_enabled = v.fish_death
+	tank.set_effects(v.water_fx, v.retro)
 	if not v.dirt and tank.clean_mode:
 		tank.set_clean_mode(false)
 	# Text floating over the desktop is unreadable, so give it a dark backing.

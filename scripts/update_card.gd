@@ -134,26 +134,19 @@ func _on_update() -> void:
 
 # GitHub release notes are Markdown; show them as plain text, not too long.
 # They're written for the release page, so they also say how to download;
-# in the game only the "What's new" part matters.
+# in the game only what changed matters: the download/install part (and the
+# lines after it about Windows warnings) is left out.
 func _clean_notes(md: String) -> String:
-	var lines := md.replace("\r", "").split("\n")
-	var section := []
-	var in_new := false
-	for line in lines:
-		var l := line.strip_edges()
-		if l.begins_with("#"):
-			in_new = l.to_lower().contains("new")
-		elif in_new:
-			section.append(line)
-	if not section.is_empty():
-		lines = PackedStringArray(section)
 	var out := []
-	for line in lines:
+	var skipping := false
+	for line in md.replace("\r", "").split("\n"):
 		var l := line.strip_edges()
-		if l == "":
-			continue
 		if l.begins_with("#"):
+			var head := l.to_lower()
+			skipping = head.contains("download") or head.contains("install")
 			continue          # headings like "## What's new" repeat our own
+		if skipping or l == "":
+			continue
 		l = l.replace("**", "").replace("`", "")
 		if l.begins_with("* ") or l.begins_with("- "):
 			l = "- " + l.substr(2)
