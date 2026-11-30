@@ -5,6 +5,14 @@ extends RefCounted
 
 const ENTRIES := [
 	{
+		"version": "0.5.2",
+		"notes": [
+			"Light in the water: slow rays from the surface, deeper water toward the sand and a shimmer on the sand. Turn it off in settings (Water light).",
+			"New in settings: Retro screen, with scanlines and a soft glow like an old monitor. Off by default.",
+			"The update message shows only what changed.",
+		],
+	},
+	{
 		"version": "0.5.1",
 		"notes": [
 			"Fixed: a shop tab could open scrolled down and look empty. Every tab now opens at the top.",
