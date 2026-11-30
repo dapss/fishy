@@ -232,6 +232,10 @@ func _ready() -> void:
 		})
 	_dirt_layer = _make_layer(_draw_dirt_layer)
 	_top_layer = _make_layer(_draw_top)
+	# Algae eaters are drawn up here (on the glass, over the grime) and paint
+	# water behind themselves in the marker color: the water shader has to
+	# see this layer too, or that shows as a dark box.
+	_top_layer.use_parent_material = true
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = load("res://scripts/water.gdshader")
 	_retro = ColorRect.new()
