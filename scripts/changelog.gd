@@ -5,6 +5,17 @@ extends RefCounted
 
 const ENTRIES := [
 	{
+		"version": "0.6.0",
+		"notes": [
+			"Visitors: now and then a golden fish, a sea turtle, a message in a bottle, lanternfish at night or, in moved-to tanks, a whale swims by. Click it before it leaves for a gift.",
+			"Day and night follow your clock. Day fish doze near the bottom at night; the Jellyfish, Octopus and Anglerfish earn more.",
+			"Fishdex (D): any fish you buy might be a rare color (albino, golden, midnight or rainbow). Rare fish earn more, and every fish and color you find adds +0.5% coins forever.",
+			"Seasons from your calendar: snow, petals, summer sun and falling leaves, plus a few holidays.",
+			"Settings are sorted into tabs: Window, Look, Game and Save (Tab switches).",
+			"New pearl perk, Keen eye: rare colors more likely. fishy also checks for updates every 5 hours while running.",
+		],
+	},
+	{
 		"version": "0.5.2",
 		"notes": [
 			"Light in the water: slow rays from the surface, deeper water toward the sand and a shimmer on the sand. Turn it off in settings (Water light).",
