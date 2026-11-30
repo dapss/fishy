@@ -12,6 +12,7 @@ const InfoCard = preload("res://scripts/ui/info_card.gd")
 const HelpCard = preload("res://scripts/ui/help_card.gd")
 const FishList = preload("res://scripts/ui/fish_list.gd")
 const PearlCard = preload("res://scripts/ui/pearl_card.gd")
+const FishdexCard = preload("res://scripts/ui/fishdex_card.gd")
 const Updater = preload("res://scripts/updater.gd")
 const UpdateCard = preload("res://scripts/ui/update_card.gd")
 const Changelog = preload("res://scripts/changelog.gd")
@@ -102,6 +103,14 @@ var _card_queue: Array = []       # info cards waiting for the one on screen to 
 var help_button: Button
 var fish_list
 var fish_list_button: Button
+var fishdex_button: Button
+var fishdex_card
+# The Fishdex: species index (as text) -> rare colors found ("" = normal).
+# Kept forever, through moves; only a reset clears it.
+var dex := {}
+var visitors_seen: Array = []
+var _sell_armed = null            # a rare fish: the first Sell click only asks
+var _sell_armed_time := 0.0
 var fish_section_label: Label
 # Shop tabs: one section of the shop shows at a time.
 const SHOP_TABS := ["fish", "food", "upgrades", "pearls"]
@@ -201,6 +210,7 @@ func _process(dt: float) -> void:
 		_backup_save("auto")
 	_msg_time -= dt
 	_undo_time -= dt
+	_sell_armed_time -= dt
 	_tip_cooldown -= dt
 	if tip_box.visible:
 		_tip_time -= dt
@@ -270,6 +280,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			fish_list.hide()
 		elif pearl_card.visible:
 			pearl_card.hide()
+		elif fishdex_card.visible:
+			fishdex_card.hide()
 		elif fish_card.visible:
 			fish_card.close()
 		elif info_card.visible:
@@ -282,7 +294,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_help()
 	elif k == KEY_TAB and settings_panel.visible:
 		settings_panel.next_tab()
-	elif settings_panel.visible or fish_card.visible or info_card.visible or help_card.visible or fish_list.visible or update_card.visible or pearl_card.visible:
+	elif settings_panel.visible or fish_card.visible or info_card.visible or help_card.visible or fish_list.visible or update_card.visible or pearl_card.visible or fishdex_card.visible:
 		handled = false
 	elif k == KEY_Z and event.ctrl_pressed:
 		_undo_sell()
@@ -305,6 +317,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_mute()
 	elif k == KEY_L:
 		_toggle_fish_list()
+	elif k == KEY_D:
+		_toggle_fishdex()
 	elif k == KEY_O:
 		_toggle_pearls()
 	elif k == KEY_TAB:
@@ -463,7 +477,8 @@ func capacity() -> int:
 
 func coin_mult(ups := upgrades) -> float:
 	return pow(1.25, ups.minerals) * (1.0 + 0.05 * ups.weed + 0.25 * ups.castle) \
-		* (1.0 + 0.1 * ups.reef) * (1.0 + 0.25 * int(perks.get("lucky", 0)))
+		* (1.0 + 0.1 * ups.reef) * (1.0 + 0.25 * int(perks.get("lucky", 0))) \
+		* (1.0 + Data.DEX_BONUS * dex_count())
 
 
 func owned(species: int) -> int:
@@ -479,12 +494,81 @@ func fish_cost(species: int) -> float:
 
 
 func sell_value(f) -> float:
-	return floor(float(Data.SPECIES[f.species].cost) * 0.4 * (1.0 + 0.5 * f.level))
+	return floor(float(Data.SPECIES[f.species].cost) * 0.4 * (1.0 + 0.5 * f.level) * Data.variant_bonus(f.variant))
 
 
 func fish_title(f) -> String:
 	var species: String = Data.SPECIES[f.species].name
+	if Data.VARIANTS.has(f.variant):
+		species = "%s %s" % [Data.VARIANTS[f.variant].name, species]
 	return species if f.nickname == "" else "%s the %s" % [f.nickname, species]
+
+
+# ---------------------------------------------------------------- fishdex
+
+func dex_count() -> int:
+	var n := 0
+	for k in dex:
+		n += (dex[k] as Array).size()
+	return n
+
+
+func dex_total() -> int:
+	return Data.SPECIES.size() * Data.VARIANT_ORDER.size()
+
+
+# Records a find. True if it's new (and then the coin bonus goes up).
+func _dex_add(species: int, variant: String) -> bool:
+	var k := str(species)
+	if not dex.has(k):
+		dex[k] = []
+	if (dex[k] as Array).has(variant):
+		return false
+	dex[k].append(variant)
+	tank.coin_mult = coin_mult()
+	return true
+
+
+func _toggle_fishdex() -> void:
+	settings_panel.visible = false
+	shop_popup.visible = false
+	fishdex_card.toggle()
+	if fishdex_card.visible:
+		_refresh_fishdex()
+
+
+func _refresh_fishdex() -> void:
+	var rows := []
+	for i in Data.SHOP_ORDER:
+		var sp: Dictionary = Data.SPECIES[i]
+		var found: Array = dex.get(str(i), [])
+		var slots := []
+		for v in Data.VARIANT_ORDER:
+			var vd: Dictionary = Data.VARIANTS.get(v, {})
+			var vname: String = vd.get("name", "Normal")
+			var tip := "%s %s" % [vname, sp.name] if found.has(v) else "%s: not found yet" % vname
+			if not vd.is_empty():
+				tip += "\n%s, +%d%% coins%s" % [_odds_text(v), int(round((float(vd.bonus) - 1.0) * 100.0)),
+					", only bought at night" if vd.get("night", false) else ""]
+			slots.append({"found": found.has(v), "color": sp.color if v == "" else vd.color, "tip": tip})
+		rows.append({"icon": sp.icon, "name": sp.name, "color": sp.color, "known": not found.is_empty(), "slots": slots})
+	var vis := []
+	for k in Data.VISITORS:
+		vis.append({"name": String(Data.VISITORS[k].name).to_lower(), "found": visitors_seen.has(k)})
+	var n := dex_count()
+	fishdex_card.update({
+		"title": "-- fishdex --",
+		"summary": "%d of %d found: +%s%% coins, forever." % [n, dex_total(), str(snappedf(n * Data.DEX_BONUS * 100.0, 0.1))],
+		"legend": "Dots: normal, albino, golden, midnight, rainbow. Every fish you buy might be a rare color; midnight ones only at night. Each find adds +0.5% coins.",
+		"compact": size.x < 460.0,
+		"species": rows,
+		"visitors": vis,
+	})
+
+
+func _odds_text(v: String) -> String:
+	var c := float(Data.VARIANTS[v].chance) * pow(2.0, int(perks.get("keen", 0)))
+	return "1 in %d" % int(round(1.0 / minf(0.25, c)))
 
 
 func _apply_upgrades() -> void:
@@ -512,6 +596,8 @@ func _buy_fish(i: int) -> void:
 		return
 	var many := Input.is_key_pressed(KEY_SHIFT)
 	var n := 0
+	var rares := []
+	var new_finds := []
 	while true:
 		var cost := fish_cost(i)
 		if money < cost:
@@ -521,7 +607,12 @@ func _buy_fish(i: int) -> void:
 				_say("The tank is full! Buy a bigger tank or sell a fish.")
 			break
 		money -= cost
-		tank.add_fish(i, 0, 0, 0.3, true)
+		var nf = tank.add_fish(i, 0, 0, 0.3, true)
+		nf.variant = Data.roll_variant(tank.night > 0.6, int(perks.get("keen", 0)))
+		if _dex_add(i, nf.variant):
+			new_finds.append(nf)
+		if nf.variant != "":
+			rares.append(nf)
 		n += 1
 		if not many:
 			break
@@ -536,6 +627,14 @@ func _buy_fish(i: int) -> void:
 		_say("A new %s %s splashes in!" % [sp.name, sp.icon])
 	else:
 		_say("%d new %s %s splash in!" % [n, sp.name, sp.icon])
+	if not rares.is_empty():
+		var r = rares.back()
+		var vd: Dictionary = Data.VARIANTS[r.variant]
+		tank.sparkle_at(r.pos + Vector2(r.w, r.h) * 0.5, vd.color)
+		_say("A %s %s!%s" % [String(vd.name).to_lower(), sp.name,
+			" New in your Fishdex (+0.5% coins)." if new_finds.has(r) else ""])
+	elif not new_finds.is_empty():
+		_say("A new %s %s splashes in! New in your Fishdex (+0.5%% coins)." % [sp.name, sp.icon])
 	_introduce_food(i)
 	_save_game()
 	_refresh()
@@ -575,10 +674,16 @@ func _sell_fish(f) -> void:
 	if tank.living() <= 1:
 		_say("You can't sell your last fish. It would get lonely.")
 		return
+	if f.variant != "" and not (_sell_armed == f and _sell_armed_time > 0.0):
+		_sell_armed = f
+		_sell_armed_time = 4.0
+		_say("That's a rare %s! Click Sell again to sell it anyway." % fish_title(f))
+		return
+	_sell_armed = null
 	var v := sell_value(f)
 	# Remember the fish so a misclick can be undone.
 	_undo = {"s": f.species, "lv": f.level, "xp": f.xp, "hg": f.hunger,
-		"n": f.nickname, "pos": f.pos, "value": v, "title": fish_title(f)}
+		"n": f.nickname, "pos": f.pos, "value": v, "title": fish_title(f), "v": f.variant}
 	_undo_time = UNDO_SECONDS
 	money += v
 	stats.fish_sold += 1
@@ -648,6 +753,8 @@ func _perk_effect(key: String, lv: int) -> String:
 			return "Snail %d, Feeder %d" % [mini(lv, int(Data.UPGRADES.snail.max)), lv]
 		"pantry":
 			return "food kept" if lv > 0 else "food lost"
+		"keen":
+			return "rare colors x%d" % int(pow(2.0, lv))
 	return ""
 
 
@@ -721,7 +828,7 @@ func _move_tank(kept: Array) -> void:
 	var bring := []
 	for f in kept:
 		if tank.fishes.has(f) and not f.dead and not f.fry and f.nickname != "" and Data.KEEPABLE.has(f.species):
-			bring.append({"s": f.species, "lv": f.level, "xp": f.xp, "n": f.nickname})
+			bring.append({"s": f.species, "lv": f.level, "xp": f.xp, "n": f.nickname, "v": f.variant})
 	bring = bring.slice(0, 1 + int(perks.friends))
 	var food: Dictionary = tank.food_stock.duplicate()
 	pearls += gain
@@ -748,6 +855,7 @@ func _move_tank(kept: Array) -> void:
 	for b in bring:
 		var f = tank.add_fish(int(b.s), int(b.lv), int(b.xp), 0.2, true)
 		f.nickname = b.n
+		f.variant = b.v
 		var pos := Data.CHAIN.find(f.species)
 		if pos >= 0:
 			unlocked = maxi(unlocked, mini(pos + 1, Data.CHAIN.size() - 1))
@@ -868,6 +976,8 @@ func _species_note(i: int, prefix := "") -> String:
 # earns, so they're worth the click at any stage of the game.
 func _on_visitor(kind: String, at: Vector2) -> void:
 	stats.visitors = int(stats.get("visitors", 0)) + 1
+	if not visitors_seen.has(kind):
+		visitors_seen.append(kind)
 	var vd: Dictionary = Data.VISITORS[kind]
 	var rate := maxf(1.0, tank.potential_rate())
 	match String(vd.gift):
@@ -964,6 +1074,7 @@ func _undo_sell() -> void:
 	stats.fish_sold -= 1
 	var f = tank.add_fish(_undo.s, _undo.lv, _undo.xp, _undo.hg)
 	f.nickname = _undo.n
+	f.variant = String(_undo.get("v", ""))
 	f.pos = _undo.pos
 	f.target = _undo.pos
 	_say("%s is back!" % _undo.title)
@@ -1203,6 +1314,10 @@ func _build_ui() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--hour="):
 			tank.hour_override = float(a.substr(7))
+		elif a.begins_with("--date="):       # --date=12-25
+			var md := a.substr(7).split("-")
+			if md.size() == 2:
+				tank.date_override = Vector2i(int(md[0]), int(md[1]))
 	# Snail pickups are quieter and rate-limited so they don't get annoying.
 	tank.sfx.connect(func(sound, gain): audio.play(sound, gain, 140 if gain < 0.5 else 45))
 	main_vb.add_child(tank)
@@ -1263,6 +1378,9 @@ func _build_ui() -> void:
 	fish_list_button = _make_button("Fish list (L)", _toggle_fish_list)
 	fish_list_button.tooltip_text = "Every fish in your tank, with level and hunger."
 	fish_head.add_child(fish_list_button)
+	fishdex_button = _make_button("Fishdex (D)", _toggle_fishdex)
+	fishdex_button.tooltip_text = "Every fish and rare color you've found."
+	fish_head.add_child(fishdex_button)
 	tank_full_label = _hint_label("")
 	tank_full_label.add_theme_color_override("font_color", Color("d9a35f"))
 	fish_sec.add_child(tank_full_label)
@@ -1397,6 +1515,9 @@ func _build_ui() -> void:
 	pearl_card.move_requested.connect(_move_tank)
 	add_child(pearl_card)
 
+	fishdex_card = FishdexCard.new()
+	add_child(fishdex_card)
+
 	help_card = HelpCard.new()
 	help_card.tips_reset_requested.connect(_reset_tips)
 	help_card.whats_new_requested.connect(func():
@@ -1530,7 +1651,7 @@ func _refresh_tabs() -> void:
 func _section_has_buy(node: Node) -> bool:
 	for c in node.get_children():
 		if c is Button:
-			if c.visible and not c.disabled and c != pearl_button and c != fish_list_button:
+			if c.visible and not c.disabled and c != pearl_button and c != fish_list_button and c != fishdex_button:
 				return true
 		elif c is Control and c.visible and _section_has_buy(c):
 			return true
@@ -1577,7 +1698,11 @@ func _toggle_settings() -> void:
 func _open_fish_card(f) -> void:
 	_fit_popups()
 	var sp: Dictionary = Data.SPECIES[f.species]
-	fish_card.open(f, "%s  %s" % [sp.icon, sp.name], sp.color)
+	if Data.VARIANTS.has(f.variant):
+		var vd: Dictionary = Data.VARIANTS[f.variant]
+		fish_card.open(f, "%s  %s %s" % [sp.icon, vd.name, sp.name], vd.color)
+	else:
+		fish_card.open(f, "%s  %s" % [sp.icon, sp.name], sp.color)
 	_refresh()
 
 
@@ -1702,6 +1827,8 @@ func _apply_settings() -> void:
 	tank.visitors_enabled = v.visitors
 	if tank.daynight != v.daynight:
 		tank.set_daynight(v.daynight)
+	if tank.season_mode != v.seasons:
+		tank.set_season_mode(v.seasons)
 	if not v.dirt and tank.clean_mode:
 		tank.set_clean_mode(false)
 	# Text floating over the desktop is unreadable, so give it a dark backing.
@@ -1780,6 +1907,7 @@ func _style_for_size(small: bool, scale: float) -> void:
 	fish_section_label.visible = not small
 	food_label.visible = not small
 	fish_list_button.text = "List (L)" if small else "Fish list (L)"
+	fishdex_button.text = "Dex (D)" if small else "Fishdex (D)"
 	for b in [shop_button, pin_button, help_button, settings_button, min_button, close_button, undo_button]:
 		for state in _compact_btn:
 			if small:
@@ -1794,7 +1922,7 @@ func _style_for_size(small: bool, scale: float) -> void:
 			l.remove_theme_font_size_override("font_size")
 	info_label.custom_minimum_size.y = 16 if small else 20
 	var shop_buttons: Array = fish_buttons + upgrade_buttons.values() + food_buttons.values() + treat_buttons.values() \
-		+ [medicine_button, fish_list_button, food_button, pearl_button] + tab_buttons.values()
+		+ [medicine_button, fish_list_button, fishdex_button, food_button, pearl_button] + tab_buttons.values()
 	for b in shop_buttons:
 		for state in _compact_btn:
 			if small:
@@ -1975,6 +2103,34 @@ func _quit() -> void:
 	get_tree().quit()
 
 
+func _load_dex(d: Dictionary) -> void:
+	dex.clear()
+	var dd = d.get("dex", null)
+	if typeof(dd) == TYPE_DICTIONARY:
+		for k in dd:
+			var s := int(k)
+			if s < 0 or s >= Data.SPECIES.size() or typeof(dd[k]) != TYPE_ARRAY:
+				continue
+			for v in dd[k]:
+				if Data.VARIANT_ORDER.has(String(v)):
+					_dex_add(s, String(v))
+	visitors_seen.clear()
+	var vs = d.get("visitors_seen", [])
+	if typeof(vs) == TYPE_ARRAY:
+		for k in vs:
+			if Data.VISITORS.has(String(k)) and not visitors_seen.has(String(k)):
+				visitors_seen.append(String(k))
+	# Every fish in the tank is in the book. A save from before the Fishdex
+	# gets the normal color of everything it owns, so it never starts empty.
+	for f in tank.fishes:
+		if f.fry:
+			continue
+		_dex_add(f.species, f.variant)
+		if not d.has("dex"):
+			_dex_add(f.species, "")
+	_apply_upgrades()
+
+
 func _reset_game() -> void:
 	_save_game()
 	_backup_save("before-reset")
@@ -1993,11 +2149,14 @@ func _reset_game() -> void:
 	_undo = {}
 	medicine = 0
 	food_seen.clear()
+	dex.clear()
+	visitors_seen.clear()
 	_dirt_stage = 0
 	tank.set_clean_mode(false)
 	tank.reset()
 	_apply_upgrades()
 	tank.add_fish(0, 0, 0, 0.3, true)
+	_dex_add(0, "")
 	_save_game()
 	settings_panel.visible = false
 	_say("Fresh start! One guppy, $%d. Good luck." % int(Data.START_MONEY))
@@ -2157,6 +2316,8 @@ func _refresh() -> void:
 		_refresh_fish_list()
 	if pearl_card.visible:
 		_refresh_pearls()
+	if fishdex_card.visible:
+		_refresh_fishdex()
 
 	if tip_box.visible:
 		tip_label.custom_minimum_size.x = min(520.0, size.x - (36.0 if compact else 80.0))
@@ -2444,6 +2605,8 @@ func _save_game() -> void:
 		"pearls": pearls,
 		"perks": perks,
 		"moves": moves,
+		"dex": dex,
+		"visitors_seen": visitors_seen,
 		"run_earned": run_earned,
 		"upgrades": upgrades,
 		"fish": tank.serialize_fish(),
@@ -2516,6 +2679,8 @@ func _load_game(skip_offline := false) -> bool:
 				var f = tank.add_fish(s, clampi(int(fd.get("lv", 0)), 0, Data.MAX_LEVEL), int(fd.get("xp", 0)), float(fd.get("hg", 0.2)))
 				f.nickname = String(fd.get("n", "")).left(16)
 				f.sick = bool(fd.get("sick", false))
+				var fv := String(fd.get("v", ""))
+				f.variant = fv if Data.VARIANTS.has(fv) else ""
 				if fd.has("dead"):
 					f.dead = true
 					f.revive_left = clampf(float(fd.dead), 0.0, Data.REVIVE_WINDOW)
@@ -2523,6 +2688,7 @@ func _load_game(skip_offline := false) -> bool:
 					f.pos.y = 2.0
 	if tank.living() == 0:
 		tank.add_fish(0, 0, 0, 0.3)
+	_load_dex(d)
 	_convert_old_plecos(old_plecos)
 	_load_food(d)
 	# Owning a fish reveals the next one (e.g. the Jellyfish for shark owners).
@@ -2754,6 +2920,7 @@ func _show_stats() -> void:
 		row.call("  flushed", str(int(stats.fish_flushed))),
 		row.call("Guppies eaten", str(int(stats.get("fish_eaten", 0)))),
 		row.call("Visitors caught", str(int(stats.get("visitors", 0)))),
+		row.call("Fishdex", "%d / %d" % [dex_count(), dex_total()]),
 		row.call("Best fish", "" if best == null else "%s, lv %d" % [fish_title(best), best.level]),
 	]
 	_fit_popups()

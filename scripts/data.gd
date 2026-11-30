@@ -410,6 +410,75 @@ const VISITORS := {
 		"gift": "coins", "seconds": 900.0, "pieces": 1,
 	},
 }
+# Rare colors: any fish you buy might be one. Each is an entry in the
+# Fishdex, and every entry found is worth a little more coin forever.
+const VARIANT_ORDER := ["", "albino", "golden", "midnight", "rainbow"]   # "" = the normal color
+const VARIANTS := {
+	"albino": {"name": "Albino", "chance": 1.0 / 40.0, "bonus": 1.25,
+		"color": Color("f2ece6"), "accent": Color("f6c8d6"), "eye": Color("ff6f8f")},
+	"golden": {"name": "Golden", "chance": 1.0 / 60.0, "bonus": 1.5,
+		"color": Color("ffd84d"), "accent": Color("ffb02e")},
+	"midnight": {"name": "Midnight", "chance": 1.0 / 30.0, "bonus": 1.5, "night": true,
+		"color": Color("3a4fa8"), "accent": Color("8fa0ff"), "eye": Color("bff4ff")},
+	"rainbow": {"name": "Rainbow", "chance": 1.0 / 400.0, "bonus": 2.0,
+		"color": Color("ff8fc8"), "accent": Color("8fd8ff")},
+}
+const MIDNIGHT_NIGHT_BONUS := 0.25       # a midnight fish earns this much more at night
+const DEX_BONUS := 0.005                 # +0.5% coins per Fishdex entry found
+
+
+static func variant_bonus(v: String) -> float:
+	return float(VARIANTS[v].bonus) if VARIANTS.has(v) else 1.0
+
+
+# The color of a newly bought fish. Keen eye doubles every chance per level;
+# midnight fish only turn up at night.
+static func roll_variant(at_night: bool, keen: int) -> String:
+	var mult := pow(2.0, keen)
+	var r := randf()
+	for v in ["rainbow", "golden", "midnight", "albino"]:
+		var vd: Dictionary = VARIANTS[v]
+		if vd.get("night", false) and not at_night:
+			continue
+		var c := minf(0.25, float(vd.chance) * mult)
+		if r < c:
+			return v
+		r -= c
+	return ""
+
+
+# Seasons and holidays (from the computer's calendar). Looks only.
+const SEASONS := {
+	"winter": {"name": "Winter", "months": [12, 1, 2]},
+	"spring": {"name": "Spring", "months": [3, 4, 5]},
+	"summer": {"name": "Summer", "months": [6, 7, 8]},
+	"autumn": {"name": "Autumn", "months": [9, 10, 11]},
+}
+const SEASON_FLIP := {"winter": "summer", "summer": "winter", "spring": "autumn", "autumn": "spring"}
+# [month, first day, last day]
+const HOLIDAYS := {
+	"newyear": [[12, 31, 31], [1, 1, 1]],
+	"valentine": [[2, 14, 14]],
+	"halloween": [[10, 31, 31]],
+	"christmas": [[12, 24, 26]],
+}
+
+
+static func season_of(month: int, south: bool) -> String:
+	for k in SEASONS:
+		if SEASONS[k].months.has(month):
+			return SEASON_FLIP[k] if south else k
+	return ""
+
+
+static func holiday_of(month: int, day: int) -> String:
+	for k in HOLIDAYS:
+		for r in HOLIDAYS[k]:
+			if month == int(r[0]) and day >= int(r[1]) and day <= int(r[2]):
+				return k
+	return ""
+
+
 const BOTTLE_NOTES := [
 	"\"Whoever finds this: feed your fish.\"",
 	"\"The sharks are fine. Probably.\"",
@@ -553,10 +622,12 @@ const PERKS := {
 		"desc": "Room for 2 more fish, in every tank."},
 	"habits": {"name": "Old habits", "costs": [3, 6, 12],
 		"desc": "New tanks start with a Snail and the Auto-feeder at this level."},
+	"keen": {"name": "Keen eye", "costs": [4, 8, 16],
+		"desc": "Rare colors are twice as likely per level."},
 	"pantry": {"name": "Pantry", "costs": [4],
 		"desc": "Keep your food stock when you move."},
 }
-const PERK_ORDER := ["lucky", "start", "learn", "friends", "room", "habits", "pantry"]
+const PERK_ORDER := ["lucky", "start", "learn", "friends", "room", "habits", "pantry", "keen"]
 const HEAD_START := [0.0, 500.0, 20000.0, 2000000.0, 200000000.0]
 
 

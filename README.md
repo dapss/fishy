@@ -44,6 +44,8 @@ From v0.2.0 on, fishy checks GitHub for a new version a few seconds after launch
 - A Dawa that wants pats instead of food: it droops when it's lonely, and if you keep patting a happy one it bursts into a celebration of fireworks and rainbow confetti, then drops coins twice as often for a minute.
 - Dirty tanks: grime grows on the glass in random algae patches, and you scrub it off by hand in clean mode, with sponge physics (stroke speed, smearing, a sponge that fills up and needs rinsing).
 - Dirty water has consequences: fewer coins, sick fish, lost levels and, if left fully covered, dead fish you can revive with Fish Medicine or flush.
+- A Fishdex (`D`): every fish you buy might be a rare color (albino, golden, midnight when bought at night, or very rarely rainbow). Rare fish earn 25% to 100% more, and every fish and color you find adds +0.5% coins forever, through every tank.
+- Seasons from your calendar: snow in winter, petals in spring, brighter sun in summer, falling leaves in autumn, plus a few holiday touches (New Year, Valentine's, Halloween, Christmas).
 - Visitors: now and then a golden fish, a sea turtle, a message in a bottle, a school of lanternfish (at night) or, in tanks you've moved to, a whale swims by. Click it before it leaves for a gift sized to your income: coins, a coin bonus or free food.
 - Day and night from your computer's clock: warm light at dawn and dusk, darker water and a moonbeam at night. Day fish (Guppy, Classic, Angel, Betta) doze near the bottom at night, earning and getting hungry more slowly, while the Jellyfish, Octopus and Anglerfish earn 25% more.
 - One-click updates from GitHub releases (always asks first), a per-user installer, and a "What's new" card after each update.
@@ -157,6 +159,7 @@ Pearls buy perks that last in every tank from then on:
 | Roomy tank | 5, 10, 20, 40 | Room for 2 more fish per level |
 | Old habits | 3, 6, 12 | New tanks start with a Snail and the Auto-feeder at this level |
 | Pantry | 4 | Keep your food stock when you move |
+| Keen eye | 4, 8, 16 | Rare colors are twice as likely per level |
 
 You keep pearls, perks, stats and settings, plus one named fish (more with Old friends). Only small fish fit in the move: a named Guppy, Dawa, Classic or Angel, with its level. Everything else starts over: coins, the other fish, upgrades, food and grime. Your save is backed up before every move.
 
@@ -196,6 +199,7 @@ Looks:
 - **Water light** (on by default) adds slow light rays from the surface, deeper water toward the sand and a shimmer on the sand. It costs well under a millisecond per frame.
 - **Retro screen** (off by default) adds scanlines and a soft glow around bright characters, like an old monitor.
 - **Day and night** follows your clock by default (**Clock**); pick **Day** or **Night** to keep it that way.
+- **Seasons** follow your calendar (**North**); pick **South** if you live in the southern half of the world, or **Off**.
 - **Visitors** (on by default) can be turned off for a calmer tank.
 
 ## Controls
@@ -224,6 +228,7 @@ Looks:
 | `Q` | What a click drops: auto, or a food |
 | `Space` | Collect all coins |
 | `L` | Open fish list |
+| `D` | Open the Fishdex |
 | `Tab` | Next shop tab (Fish, Food, Upgrades, Pearls), or next settings tab while settings are open |
 | `O` | Pearls and moving to a new tank |
 | `S` | Toggle shop pop-up (compact layout) |
@@ -304,6 +309,7 @@ fishy/
         ├── fish_card.gd      # Fish naming, stats, sell / cure / revive / flush
         ├── fish_list.gd      # Fish roster
         ├── pearl_card.gd     # Pearl perks and moving to a new tank
+        ├── fishdex_card.gd   # Fishdex: fish, rare colors and visitors found
         ├── help_card.gd      # In-game help and shortcuts
         ├── info_card.gd      # Offline earnings and lifetime stats
         ├── update_card.gd    # "New version" prompt with progress

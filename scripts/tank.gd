@@ -106,6 +106,7 @@ class Fish extends RefCounted:
 	var fry := false          # hatchery guppy: shark food. Takes no room, makes no coins, isn't saved
 	var xp_extra := 0.0       # Quick learners: fractions of an XP point saved up
 	var asleep := false       # dozing near the bottom at night
+	var variant := ""         # rare color ("" = normal): see Data.VARIANTS
 	var zzz := 0.0            # until the next little "z"
 
 
@@ -197,6 +198,15 @@ var visitor := {}                 # {kind, pos, dir, speed, w, h, t, phase}
 var _visitor_wait := Data.VISITOR_FIRST
 var _visitor_sprites := {}
 var blessing_time := 0.0          # sea turtle: coins worth more for a while
+
+# Seasons and holidays, from the computer's calendar. Looks only.
+var season_mode := "north"        # north | south | off
+var date_override := Vector2i.ZERO   # for testing: (month, day)
+var season := ""                  # winter | spring | summer | autumn ("" when off)
+var holiday := ""                 # newyear | valentine | halloween | christmas
+var season_bits: Array = []       # snow, petals, leaves, sun glints: {pos, vel, life, glyph, color}
+var _season_acc := 0.0
+var _confetti_done := false       # New Year confetti, once per launch
 var _water_mat: ShaderMaterial
 var _retro: ColorRect
 
@@ -307,6 +317,7 @@ func _fit_effects() -> void:
 		_water_mat.set_shader_parameter("sand_mark", _rgb(SAND_MARK))
 	_water_mat.set_shader_parameter("night", night)
 	_water_mat.set_shader_parameter("warm", warm)
+	_water_mat.set_shader_parameter("sun", _sun())
 	_retro.visible = retro_fx
 	if retro_fx:
 		_retro.position = origin
@@ -361,9 +372,91 @@ func _update_light(dt: float) -> void:
 		_:
 			night = night_at(h)
 			warm = warm_at(h)
+	_update_calendar()
 	if _water_mat != null:
 		_water_mat.set_shader_parameter("night", night)
 		_water_mat.set_shader_parameter("warm", warm)
+		_water_mat.set_shader_parameter("sun", _sun())
+
+
+func set_season_mode(mode: String) -> void:
+	season_mode = mode
+	_light_t = 0.0
+	_update_light(0.0)
+	if season == "":
+		season_bits.clear()
+
+
+func _update_calendar() -> void:
+	var m := date_override.x
+	var d := date_override.y
+	if m <= 0:
+		var today := Time.get_date_dict_from_system()
+		m = int(today.month)
+		d = int(today.day)
+	if season_mode == "off":
+		season = ""
+		holiday = ""
+	else:
+		season = Data.season_of(m, season_mode == "south")
+		holiday = Data.holiday_of(m, d)
+	if holiday == "newyear" and not _confetti_done:
+		_confetti_done = true
+		confetti_time = 5.0
+
+
+# Light rays: brighter in summer, softer in winter.
+func _sun() -> float:
+	match season:
+		"summer":
+			return 1.35
+		"winter":
+			return 0.8
+	return 1.0
+
+
+func _update_season(dt: float) -> void:
+	for i in range(season_bits.size() - 1, -1, -1):
+		var b: Dictionary = season_bits[i]
+		b.life -= dt
+		if b.has("float"):
+			b.float -= dt
+			if b.float <= 0.0:
+				b.erase("float")
+				b.vel.y = randf_range(0.35, 0.7)    # waterlogged: starts to sink
+		b.pos += b.vel * dt
+		if b.has("sway") and b.vel.y > 0.0:
+			b.pos.x += sin(time * 1.3 + float(b.sway)) * 0.6 * dt
+		if b.pos.y >= floor_y() + 0.6:
+			b.pos.y = floor_y() + 0.6               # settles on the sand
+			b.vel = Vector2.ZERO
+		if b.life <= 0.0 or b.pos.x < 1.0 or b.pos.x > cols - 2.0:
+			season_bits.remove_at(i)
+	if season == "":
+		return
+	var rate := {"winter": 0.9, "spring": 0.35, "summer": 0.8, "autumn": 0.4}.get(season, 0.0) as float
+	_season_acc += dt * rate * cols / 80.0
+	while _season_acc >= 1.0:
+		_season_acc -= 1.0
+		if season_bits.size() >= 45:
+			continue
+		var x := randf_range(1.5, cols - 2.5)
+		match season:
+			"winter":       # marine snow: specks drifting slowly down
+				season_bits.append({"pos": Vector2(x, 1.6), "vel": Vector2(0.0, randf_range(0.25, 0.5)),
+					"life": 70.0, "glyph": "*" if randf() < 0.12 else ".", "color": Color(0.9, 0.95, 1.0, 0.55),
+					"sway": randf() * TAU})
+			"spring":       # petals float a while, then sink
+				season_bits.append({"pos": Vector2(x, 1.5), "vel": Vector2(randf_range(-0.4, 0.4), 0.0),
+					"float": randf_range(2.0, 6.0), "life": 45.0, "glyph": [",", "'", "`"].pick_random(),
+					"color": Color("ffb3d1"), "sway": randf() * TAU})
+			"autumn":       # leaves drift down
+				season_bits.append({"pos": Vector2(x, 1.5), "vel": Vector2(randf_range(-0.3, 0.3), 0.0),
+					"float": randf_range(1.0, 3.0), "life": 45.0, "glyph": ["~", ","].pick_random(),
+					"color": [Color("d9803a"), Color("c9503a"), Color("e0b040")].pick_random(), "sway": randf() * TAU})
+			"summer":       # sun glints on the surface
+				season_bits.append({"pos": Vector2(x, 1.0), "vel": Vector2.ZERO, "life": randf_range(0.4, 0.9),
+					"glyph": "*" if randf() < 0.5 else "+", "color": Color("fff3a0"), "glint": true})
 
 
 # ---------------------------------------------------------------- visitors
@@ -517,6 +610,45 @@ func _draw_visitor(behind: bool) -> void:
 			_put(x, y0 + k, ch, pal.get(m, pal[" "]))
 
 
+# A burst of light for something special (a rare fish, say).
+func sparkle_at(p: Vector2, col: Color) -> void:
+	flashes.append({"pos": p, "life": 0.6, "max": 0.6, "size": 5.0})
+	for k in 24:
+		var a := randf() * TAU
+		var sp := randf_range(3.0, 9.0)
+		sparks.append({"pos": p, "vel": Vector2(cos(a) * sp, sin(a) * sp * 0.55), "life": randf_range(0.6, 1.3),
+			"glyph": "*+.'"[randi() % 4], "color": col.lightened(0.3)})
+	sfx.emit("sparkle", 1.0)
+
+
+# Holiday decorations on the sand, and the Dawa's party hat.
+func _draw_holiday() -> void:
+	var x := floorf(cols * 0.3)
+	match holiday:
+		"halloween":
+			var face := Color("ffd24a").lerp(Color("fff6c0"), night * (0.5 + 0.5 * sin(time * 2.0)))
+			_put(x + 2, sand_row() - 2, "|", _dim(Color("6a8a3a"), 0.4))
+			_put(x, sand_row() - 1, "(", _dim(Color("ff8a2a"), 0.3))
+			_put(x + 1, sand_row() - 1, "^v^", face)              # lit from inside: bright at night
+			_put(x + 4, sand_row() - 1, ")", _dim(Color("ff8a2a"), 0.3))
+		"christmas":
+			var tree := ["  *  ", "  ^  ", " ^o^ ", "^*^o^", "  |  "]
+			for k in tree.size():
+				var row: String = tree[k]
+				for i in row.length():
+					var ch := row[i]
+					if ch == " ":
+						continue
+					var c := Color("3f9a52")
+					if ch == "*":
+						c = Color("ffe070")
+					elif ch == "o":
+						c = Color("ff5c5c")
+					elif ch == "|":
+						c = Color("8a6a3a")
+					_put(x + i, sand_row() - tree.size() + k, ch, c if ch == "*" else _dim(c, 0.4))
+
+
 func sand_row() -> int:
 	return rows - 2
 
@@ -651,7 +783,7 @@ func remove_fish(f: Fish) -> void:
 
 func fish_value(f: Fish) -> float:
 	var sp: Dictionary = Data.SPECIES[f.species]
-	return max(1.0, round(float(sp.value) * (1.0 + 0.5 * f.level) * coin_mult * water_mult()))
+	return max(1.0, round(float(sp.value) * (1.0 + 0.5 * f.level) * coin_mult * water_mult() * Data.variant_bonus(f.variant)))
 
 
 # Dirty water earns less; a freshly scrubbed tank earns a bit more.
@@ -686,11 +818,14 @@ func potential_rate() -> float:
 
 # How fast a fish's coin clock runs: slower asleep, faster for night fish at night.
 func pace(f: Fish) -> float:
+	var p := 1.0
 	if f.asleep:
-		return Data.SLEEP_PACE
-	if night > 0.0 and Data.NOCTURNAL.has(f.species):
-		return 1.0 + Data.NIGHT_BONUS * night
-	return 1.0
+		p = Data.SLEEP_PACE
+	elif night > 0.0 and Data.NOCTURNAL.has(f.species):
+		p = 1.0 + Data.NIGHT_BONUS * night
+	if f.variant == "midnight" and night > 0.0:
+		p *= 1.0 + Data.MIDNIGHT_NIGHT_BONUS * night
+	return p
 
 
 func living() -> int:
@@ -792,6 +927,8 @@ func serialize_fish() -> Array:
 		var e := {"s": f.species, "lv": f.level, "xp": f.xp, "hg": snappedf(f.hunger, 0.001), "n": f.nickname}
 		if f.sick:
 			e["sick"] = true
+		if f.variant != "":
+			e["v"] = f.variant
 		if f.dead:
 			e["dead"] = snappedf(f.revive_left, 0.1)
 			e["bones"] = f.skeleton
@@ -859,6 +996,7 @@ func _process(dt: float) -> void:
 	_update_dirt(dt)
 	_update_light(dt)
 	_update_visitor(dt)
+	_update_season(dt)
 	_update_hover()
 	queue_redraw()
 	_top_layer.queue_redraw()
@@ -1421,7 +1559,7 @@ func _update_snails(dt: float) -> void:
 func _update_bubbles(dt: float) -> void:
 	_bubble_timer -= dt
 	if _bubble_timer <= 0.0:
-		_bubble_timer = randf_range(0.3, 1.1)
+		_bubble_timer = randf_range(0.3, 1.1) * (0.6 if season == "summer" else 1.0)
 		var bx := float(max(2, int(cols * 0.07)))
 		bubbles.append({"pos": Vector2(bx + randf_range(-0.4, 0.4), floor_y()),
 			"speed": randf_range(2.0, 3.5), "seed": randf() * TAU})
@@ -1944,7 +2082,8 @@ func _draw() -> void:
 			surf += " "   # leave a gap for the feeder
 		else:
 			surf += "~" if (i + shift) % 5 < 3 else "-"
-	_put(1, 1, surf, _dim(C_SURFACE, 0.35).lerp(Color("ffb070"), warm * 0.35))
+	var surf_col := C_SURFACE.lerp(Color("e6f6ff"), 0.45) if season == "winter" else C_SURFACE
+	_put(1, 1, surf, _dim(surf_col, 0.35).lerp(Color("ffb070"), warm * 0.35))
 
 	# Sand.
 	var sand := ""
@@ -1958,7 +2097,12 @@ func _draw() -> void:
 		var h: int = min(int(wd.h), sand_row() - 3)
 		for k in h:
 			var ch := "(" if (k + int(time * 1.5 + wd.phase)) % 2 == 0 else ")"
-			_put(x, sand_row() - 1 - k, ch, _dim(C_WEED.lerp(C_WEED_TIP, float(k) / max(1, h)), 0.45))
+			var wc := C_WEED.lerp(C_WEED_TIP, float(k) / max(1, h))
+			if season == "autumn":
+				wc = wc.lerp(Color("b08a3a"), 0.45)
+			_put(x, sand_row() - 1 - k, ch, _dim(wc, 0.45))
+		if season == "spring" and int(wd.phase * 10.0) % 2 == 0 and h > 0:
+			_put(x, sand_row() - h, "@", _dim(Color("ff9ec4"), 0.4))   # in bloom
 
 	# Castle.
 	if has_castle:
@@ -1966,6 +2110,8 @@ func _draw() -> void:
 		for k in CASTLE.size():
 			_put(cx, sand_row() - CASTLE.size() + k, CASTLE[k], _dim(C_CASTLE, 0.4))
 		_put(cx + 3, sand_row() - CASTLE.size(), ">" if int(time * 2.0) % 2 == 0 else "}", Color("b85a5a"))
+
+	_draw_holiday()
 
 	# Auto-feeder hanging at the surface.
 	if feeder_level > 0:
@@ -1978,7 +2124,15 @@ func _draw() -> void:
 	for b in bubbles:
 		var prog: float = 1.0 - (b.pos.y - 2.0) / max(1.0, floor_y() - 2.0)
 		var ch := "." if prog < 0.3 else ("o" if prog < 0.75 else "O")
-		_put(b.pos.x, b.pos.y, ch, C_BUBBLE)
+		if holiday == "valentine" and prog >= 0.3 and int(b.seed * 10.0) % 2 == 0:
+			_put(b.pos.x, b.pos.y, "\u2665", Color(1.0, 0.56, 0.78, 0.6))
+		else:
+			_put(b.pos.x, b.pos.y, ch, C_BUBBLE)
+
+	for sb in season_bits:
+		var sc: Color = sb.color
+		sc.a *= clampf(float(sb.life) / 2.0, 0.0, 1.0)
+		_put(sb.pos.x, sb.pos.y, sb.glyph, sc if sb.has("glint") else _dim(sc, 0.4))
 
 	for s in snails:
 		_put(s.x, floor_y(), SNAIL_RIGHT if s.dir > 0 else SNAIL_LEFT, _dim(C_SNAIL, 0.3))
@@ -2176,19 +2330,32 @@ func _draw_fish(f: Fish) -> void:
 	if f.fry:
 		body = body.lightened(0.45)
 		accent = accent.lightened(0.45)
+	var vd: Dictionary = Data.VARIANTS.get(f.variant, {})
+	if not vd.is_empty():
+		body = vd.color
+		accent = vd.accent
+		match f.variant:
+			"rainbow":
+				var vh := fmod(time * 0.12 + f.phase, 1.0)
+				body = Color.from_hsv(vh, 0.5, 1.0)
+				accent = Color.from_hsv(fmod(vh + 0.33, 1.0), 0.55, 1.0)
+			"golden":
+				body = body.lightened(0.25 * (0.5 + 0.5 * sin(time * 2.2 + f.phase)))
+			"midnight":
+				body = body.lightened(0.25 * night * (0.5 + 0.5 * sin(time * 1.5 + f.phase)))
 	if f.super_time > 0.0:
 		# Super happy: colors slowly cycle through the rainbow.
 		var hue := fmod(time * 0.35 + f.phase, 1.0)
 		body = Color.from_hsv(hue, 0.45, 1.0)
 		accent = Color.from_hsv(fmod(hue + 0.12, 1.0), 0.65, 1.0)
-	var eye := Color("ffffff")
+	var eye: Color = vd.get("eye", Color("ffffff"))
 	var dim := 0.0
 	if f.hunger >= 1.0:
 		dim = 0.7
 	elif f.hunger > 0.7:
 		dim = 0.3
 	var gray := Color("555c66")
-	if sp.get("shift", false) and f.super_time <= 0.0:
+	if sp.get("shift", false) and f.super_time <= 0.0 and f.variant == "":
 		# Slowly drifts through warm colors, like a real octopus changing its skin.
 		var hue := fmod(body.h + sin(time * 0.25 + f.phase) * 0.08 + 1.0, 1.0)
 		body = Color.from_hsv(hue, body.s, body.v)
@@ -2205,7 +2372,7 @@ func _draw_fish(f: Fish) -> void:
 		c = c.lerp(gray, dim)
 		if f.sick:
 			c = c.lerp(C_SICK, 0.4)
-		if key != "g":
+		if key != "g" and f.variant != "midnight":    # midnight fish glow in the dark
 			c = _dim(c, 0.35)
 		if f == hovered:
 			c = c.lightened(0.15)
@@ -2243,6 +2410,9 @@ func _draw_fish(f: Fish) -> void:
 			if m == "e" and blinking:
 				ch = "-"
 			_ci.draw_char(font, base + Vector2(i * cell.x, 0).round(), ch, font_size, palette.get(m, palette[" "]))
+
+	if holiday == "newyear" and Data.food_of(f.species) == "pat":
+		_put(f.pos.x + floorf(f.w * 0.5), f.pos.y - 1 + bob, "^", Color.from_hsv(fmod(time * 0.3, 1.0), 0.6, 1.0))
 
 	# Hunger / starving marker above the head.
 	var head_x := f.pos.x + (f.w - 1 if f.facing > 0 else 0)

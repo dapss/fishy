@@ -22,6 +22,7 @@ const DEFAULTS := {
 	"retro": false,          # scanlines and glow, like an old monitor
 	"visitors": true,        # rare passers-by to click for a gift
 	"daynight": "clock",     # clock | day | night
+	"seasons": "north",      # north | south | off
 	"seen_version": "",      # last version whose "what's new" was shown
 	"win_x": -1,             # -1 = let the OS place the window
 	"win_y": -1,

@@ -23,11 +23,13 @@ const SCALES := [0.8, 1.0, 1.25, 1.5]
 const SCALE_NAMES := ["80%", "100%", "125%", "150%"]
 const DAYNIGHT := ["clock", "day", "night"]
 const DAYNIGHT_NAMES := ["Clock", "Day", "Night"]
+const SEASONS := ["north", "south", "off"]
+const SEASON_NAMES := ["North", "South", "Off"]
 const TABS := ["window", "look", "game", "save"]
 const TAB_NAMES := {"window": "Window", "look": "Look", "game": "Game", "save": "Save"}
 const TAB_TIPS := {
 	"window": "Borderless, on top, widget size and snapping, tray and start with Windows.",
-	"look": "Text size, water light, day and night, sound and frame rate.",
+	"look": "Text size, water light, day and night, seasons, sound and frame rate.",
 	"game": "Visitors and dirt.",
 	"save": "Export, import, backups, reset, and updates.",
 }
@@ -51,6 +53,7 @@ var _water_fx: CheckButton
 var _retro: CheckButton
 var _visitors: CheckButton
 var _daynight: OptionButton
+var _seasons: OptionButton
 var _reset_button: Button
 var _reset_armed := 0.0
 var _scroll: ScrollContainer
@@ -152,6 +155,9 @@ func _ready() -> void:
 	_daynight = _option(look, "Day and night", DAYNIGHT_NAMES)
 	_daynight.tooltip_text = "Clock: the tank follows your clock through dawn, day, dusk and night. Day or Night: always that.\nDay fish sleep at night; night fish earn more."
 	_daynight.item_selected.connect(func(i): changed.emit("daynight", DAYNIGHT[i]))
+	_seasons = _option(look, "Seasons", SEASON_NAMES)
+	_seasons.tooltip_text = "Snow in winter, petals in spring, sun in summer, leaves in autumn, from your calendar.\nSouth flips them for the southern half of the world."
+	_seasons.item_selected.connect(func(i): changed.emit("seasons", SEASONS[i]))
 	var vol := HBoxContainer.new()
 	vol.add_theme_constant_override("separation", 12)
 	var vol_name := Label.new()
@@ -304,6 +310,7 @@ func sync(values: Dictionary) -> void:
 	_retro.set_pressed_no_signal(values.get("retro", false))
 	_visitors.set_pressed_no_signal(values.get("visitors", true))
 	_daynight.select(max(0, DAYNIGHT.find(values.get("daynight", "clock"))))
+	_seasons.select(max(0, SEASONS.find(values.get("seasons", "north"))))
 	_fish_death.set_pressed_no_signal(values.get("fish_death", true))
 	_fish_death.disabled = not values.get("dirt", true)
 	_reset_armed = 0.0
