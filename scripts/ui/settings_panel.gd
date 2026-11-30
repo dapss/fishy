@@ -218,7 +218,7 @@ func _ready() -> void:
 	check_now.tooltip_text = "Look on GitHub for a newer version now."
 	upd.add_child(check_now)
 	sv.add_child(upd)
-	_update_check = _check(sv, "Check for updates on launch", "Tells you when a new version is out. Nothing is downloaded unless you click Update.", "update_check")
+	_update_check = _check(sv, "Check for updates", "When the game opens and every 5 hours while it runs. Tells you when a new version is out; nothing is downloaded unless you click Update.", "update_check")
 
 	# Always there, whatever tab is open.
 	_bottom = HBoxContainer.new()

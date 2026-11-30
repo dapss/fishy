@@ -99,6 +99,13 @@ var help_card
 var updater
 var update_card
 var _manual_update_check := false
+# While the game runs, it looks for a new version again every few hours.
+const UPDATE_EVERY := 5 * 3600            # seconds
+var _next_update_check := 0.0            # unix time of the next check
+var _periodic_update_check := false      # the running check is one of those
+var _found_version := ""                 # the version the update card is showing
+var _later_version := ""                 # "Later" was clicked for this version
+var auto_check_in_debug := false         # tests: let the timed check run from the editor too
 var _card_queue: Array = []       # info cards waiting for the one on screen to close
 var help_button: Button
 var fish_list
@@ -197,9 +204,11 @@ func _ready() -> void:
 	_check_whats_new(returning)
 	if settings.values.update_check and OS.has_feature("template"):
 		get_tree().create_timer(4.0 if not OS.is_debug_build() else 1.0).timeout.connect(func(): _check_for_update(false))
+	_next_update_check = Time.get_unix_time_from_system() + UPDATE_EVERY
 
 
 func _process(dt: float) -> void:
+	_timed_update_check()
 	_play_time += dt
 	stats.play_seconds += dt
 	stats.best_money = maxf(stats.best_money, money)
@@ -1554,6 +1563,7 @@ func _build_ui() -> void:
 	add_child(updater)
 	update_card = UpdateCard.new()
 	update_card.update_pressed.connect(func(): updater.download())
+	update_card.later_pressed.connect(func(): _later_version = _found_version)
 	add_child(update_card)
 
 
@@ -3060,14 +3070,35 @@ func _check_whats_new(returning: bool) -> void:
 
 # ---------------------------------------------------------------- updates
 
-func _check_for_update(manual: bool) -> void:
+func _check_for_update(manual: bool, periodic := false) -> void:
 	_manual_update_check = manual
+	_periodic_update_check = periodic
 	if manual:
 		_say("Checking for updates...")
 	updater.check()
 
 
+# Every few hours of running, look again. Real time, so a PC that slept
+# through it checks once when it wakes up, not once per missed check.
+func _timed_update_check() -> void:
+	if not settings.values.update_check or not (OS.has_feature("template") or auto_check_in_debug):
+		return
+	var now := Time.get_unix_time_from_system()
+	if now < _next_update_check:
+		return
+	_next_update_check = now + UPDATE_EVERY
+	if updater.busy or update_card.visible:
+		return
+	_check_for_update(false, true)
+
+
 func _on_update_found(info: Dictionary) -> void:
+	var v := str(info.get("version", ""))
+	# Already said "Later" to this one: just a quiet note, no card.
+	if _periodic_update_check and v == _later_version:
+		_say("fishy v%s is out. Update any time from Settings > Save." % v)
+		return
+	_found_version = v
 	settings_panel.visible = false
 	update_card.open(info, updater.current_version, updater.can_self_update())
 

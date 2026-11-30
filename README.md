@@ -25,7 +25,7 @@ Your save is stored separately (see [Saves and Backups](#saves-and-backups)), so
 
 ### Updates
 
-From v0.2.0 on, fishy checks GitHub for a new version a few seconds after launch. If one is out, it shows what's new and asks first: **Update and restart** downloads the new `fishy.exe`, swaps it in and restarts, and **Later** leaves everything as is. You can also check from **Settings > Save > Check for update**, or turn the launch check off there. If you're on v0.1.0, download v0.2.0 once by hand.
+From v0.2.0 on, fishy checks GitHub for a new version a few seconds after launch (and, from v0.6.0, again every 5 hours while it runs). If one is out, it shows what's new and asks first: **Update and restart** downloads the new `fishy.exe`, swaps it in and restarts, and **Later** leaves everything as is. You can also check from **Settings > Save > Check for update**, or turn the checks off there. If you click **Later**, the 5-hour check only mentions that version in the message line instead of asking again. If you're on v0.1.0, download v0.2.0 once by hand.
 
 > [!NOTE]
 > `fishy.exe` is not code-signed, so Windows Defender SmartScreen may show a warning on first launch. Click **More info**, then **Run anyway**.
