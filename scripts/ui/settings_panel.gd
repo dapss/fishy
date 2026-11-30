@@ -23,6 +23,14 @@ const SCALES := [0.8, 1.0, 1.25, 1.5]
 const SCALE_NAMES := ["80%", "100%", "125%", "150%"]
 const DAYNIGHT := ["clock", "day", "night"]
 const DAYNIGHT_NAMES := ["Clock", "Day", "Night"]
+const TABS := ["window", "look", "game", "save"]
+const TAB_NAMES := {"window": "Window", "look": "Look", "game": "Game", "save": "Save"}
+const TAB_TIPS := {
+	"window": "Borderless, on top, widget size and snapping, tray and start with Windows.",
+	"look": "Text size, water light, day and night, sound and frame rate.",
+	"game": "Visitors and dirt.",
+	"save": "Export, import, backups, reset, and updates.",
+}
 
 var _borderless: CheckButton
 var _on_top: CheckButton
@@ -46,7 +54,14 @@ var _daynight: OptionButton
 var _reset_button: Button
 var _reset_armed := 0.0
 var _scroll: ScrollContainer
-var _content: VBoxContainer
+var _outer: VBoxContainer
+var _tab_row: HBoxContainer
+var _bottom: HBoxContainer
+var _pages := {}                  # tab -> its page
+var _tab_buttons := {}
+var _tab := "window"              # open tab; stays the same next time settings opens
+var tab_style: StyleBox           # the open tab (set by the main scene, same as the shop's)
+var tab_style_tight: StyleBox
 
 
 func _ready() -> void:
@@ -68,38 +83,75 @@ func _ready() -> void:
 
 	var panel := PanelContainer.new()
 	center.add_child(panel)
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	panel.add_child(_scroll)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
-	_scroll.add_child(vb)
-	_content = vb
-	resized.connect(_fit)
-	visibility_changed.connect(_fit)
-	# Re-measure once wrapped text has settled on its real height.
-	vb.minimum_size_changed.connect(_fit)
+	_outer = VBoxContainer.new()
+	_outer.add_theme_constant_override("separation", 8)
+	panel.add_child(_outer)
 
 	var title := Label.new()
 	title.text = "-- settings --"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", Color("5fb3d9"))
-	vb.add_child(title)
+	_outer.add_child(title)
 
-	_borderless = _check(vb, "Borderless window", "No title bar. Drag the top bar to move, the corner grip to resize.", "borderless")
-	_on_top = _check(vb, "Always on top", "Keep the tank above other windows.", "on_top")
-	_transparent = _check(vb, "Transparent background", "Experimental: only the tank shows; your desktop shows around it.", "transparent")
+	# Tabs, like the shop: only the open one's page shows (Tab switches).
+	_tab_row = HBoxContainer.new()
+	_tab_row.add_theme_constant_override("separation", 4)
+	_outer.add_child(_tab_row)
+	for t in TABS:
+		var b := _button(TAB_NAMES[t], func(): set_tab(t))
+		b.tooltip_text = TAB_TIPS[t]
+		_tab_buttons[t] = b
+		_tab_row.add_child(b)
 
-	_layout = _option(vb, "Layout", LAYOUT_NAMES)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_outer.add_child(_scroll)
+	var pages := VBoxContainer.new()
+	_scroll.add_child(pages)
+	for t in TABS:
+		var pg := VBoxContainer.new()
+		pg.add_theme_constant_override("separation", 8)
+		pg.minimum_size_changed.connect(_fit)
+		pages.add_child(pg)
+		_pages[t] = pg
+	resized.connect(_fit)
+	visibility_changed.connect(_fit)
+
+	# -- Window: how and where the window sits.
+	var win: VBoxContainer = _pages.window
+	_borderless = _check(win, "Borderless window", "No title bar. Drag the top bar to move, the corner grip to resize.", "borderless")
+	_on_top = _check(win, "Always on top", "Keep the tank above other windows.", "on_top")
+	_transparent = _check(win, "Transparent background", "Experimental: only the tank shows; your desktop shows around it.", "transparent")
+	_layout = _option(win, "Layout", LAYOUT_NAMES)
 	_layout.tooltip_text = "Auto switches to compact (pop-up shop) when the window is small."
 	_layout.item_selected.connect(func(i): changed.emit("layout", LAYOUTS[i]))
-	_fps = _option(vb, "Frame rate", FPS_NAMES)
-	_fps.tooltip_text = "Frames per second. 15 saves the most battery."
-	_fps.item_selected.connect(func(i): changed.emit("fps", FPS[i]))
-	_scale = _option(vb, "Text size", SCALE_NAMES)
+	_widget = _option(win, "Widget size", WIDGET_NAMES)
+	_widget.tooltip_text = "Tiny 360x240, Small 460x300, Normal 560x360.\nResizes the window now (keeping it in its corner) and is used by the snap buttons."
+	_widget.item_selected.connect(func(i): changed.emit("widget", WIDGETS[i]))
+	var snap := HBoxContainer.new()
+	snap.add_theme_constant_override("separation", 6)
+	var snap_label := Label.new()
+	snap_label.text = "Snap to"
+	snap_label.tooltip_text = "Move the widget to a bottom corner, just above the taskbar."
+	snap_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	snap.add_child(snap_label)
+	snap.add_child(_button("left", func(): snap_requested.emit("left")))
+	snap.add_child(_button("right", func(): snap_requested.emit("right")))
+	win.add_child(snap)
+	_tray = _check(win, "Keep running when closed", "Closing minimizes instead of quitting, so your fish keep earning. Quit from the tray icon menu.", "tray")
+	_autostart = _check(win, "Start with Windows", "Open the tank automatically when you log in to Windows.", "autostart")
+	_autostart.visible = OS.get_name() == "Windows"
+
+	# -- Look: what you see and hear, and how smoothly.
+	var look: VBoxContainer = _pages.look
+	_scale = _option(look, "Text size", SCALE_NAMES)
 	_scale.tooltip_text = "Scales text, buttons and the tank together."
 	_scale.item_selected.connect(func(i): changed.emit("ui_scale", SCALES[i]))
-
+	_water_fx = _check(look, "Water light", "Light rays from the surface, deeper water and shimmering sand. Off saves a little battery.", "water_fx")
+	_retro = _check(look, "Retro screen", "Scanlines and a soft glow on bright things, like an old monitor.", "retro")
+	_daynight = _option(look, "Day and night", DAYNIGHT_NAMES)
+	_daynight.tooltip_text = "Clock: the tank follows your clock through dawn, day, dusk and night. Day or Night: always that.\nDay fish sleep at night; night fish earn more."
+	_daynight.item_selected.connect(func(i): changed.emit("daynight", DAYNIGHT[i]))
 	var vol := HBoxContainer.new()
 	vol.add_theme_constant_override("separation", 12)
 	var vol_name := Label.new()
@@ -120,53 +172,20 @@ func _ready() -> void:
 	_volume_label = Label.new()
 	_volume_label.custom_minimum_size.x = 48
 	vol.add_child(_volume_label)
-	vb.add_child(vol)
+	look.add_child(vol)
+	_fps = _option(look, "Frame rate", FPS_NAMES)
+	_fps.tooltip_text = "Frames per second. 15 saves the most battery."
+	_fps.item_selected.connect(func(i): changed.emit("fps", FPS[i]))
+	_eco = _check(look, "Battery saver", "Drop to 10 FPS while you're using another window.", "eco")
 
-	_water_fx = _check(vb, "Water light", "Light rays from the surface, deeper water and shimmering sand. Off saves a little battery.", "water_fx")
-	_retro = _check(vb, "Retro screen", "Scanlines and a soft glow on bright things, like an old monitor.", "retro")
-	_daynight = _option(vb, "Day and night", DAYNIGHT_NAMES)
-	_daynight.tooltip_text = "Clock: the tank follows your clock through dawn, day, dusk and night. Day or Night: always that.\nDay fish sleep at night; night fish earn more."
-	_daynight.item_selected.connect(func(i): changed.emit("daynight", DAYNIGHT[i]))
-	_visitors = _check(vb, "Visitors", "Now and then something rare swims by. Click it before it leaves for a gift.", "visitors")
-	_dirt = _check(vb, "Tank gets dirty", "Grime builds up on the glass; scrub it off in clean mode (W). Off: the tank stays spotless.", "dirt")
-	_fish_death = _check(vb, "Fish can die from dirt", "A tank left fully covered starts losing fish (you can revive them with medicine). Off: the worst is losing levels.", "fish_death")
-	_eco = _check(vb, "Battery saver", "Drop to 10 FPS while you're using another window.", "eco")
-	_tray = _check(vb, "Keep running when closed", "Closing minimizes instead of quitting, so your fish keep earning. Quit from the tray icon menu.", "tray")
-	_autostart = _check(vb, "Start with Windows", "Open the tank automatically when you log in to Windows.", "autostart")
-	_autostart.visible = OS.get_name() == "Windows"
+	# -- Game: what happens in the tank.
+	var game: VBoxContainer = _pages.game
+	_visitors = _check(game, "Visitors", "Now and then something rare swims by. Click it before it leaves for a gift.", "visitors")
+	_dirt = _check(game, "Tank gets dirty", "Grime builds up on the glass; scrub it off in clean mode (W). Off: the tank stays spotless.", "dirt")
+	_fish_death = _check(game, "Fish can die from dirt", "A tank left fully covered starts losing fish (you can revive them with medicine). Off: the worst is losing levels.", "fish_death")
 
-	_widget = _option(vb, "Widget size", WIDGET_NAMES)
-	_widget.tooltip_text = "Tiny 360x240, Small 460x300, Normal 560x360.\nResizes the window now (keeping it in its corner) and is used by the snap buttons."
-	_widget.item_selected.connect(func(i): changed.emit("widget", WIDGETS[i]))
-
-	var snap := HBoxContainer.new()
-	snap.add_theme_constant_override("separation", 6)
-	var snap_label := Label.new()
-	snap_label.text = "Snap to"
-	snap_label.tooltip_text = "Move the widget to a bottom corner, just above the taskbar."
-	snap_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	snap.add_child(snap_label)
-	snap.add_child(_button("left", func(): snap_requested.emit("left")))
-	snap.add_child(_button("right", func(): snap_requested.emit("right")))
-	vb.add_child(snap)
-
-	# Updates: which version this is, and a manual check.
-	var upd := HBoxContainer.new()
-	upd.add_theme_constant_override("separation", 6)
-	var ver := Label.new()
-	ver.text = "Version %s" % ProjectSettings.get_setting("application/config/version", "?")
-	ver.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	upd.add_child(ver)
-	var check_now := _button("Check for update", func(): update_check_requested.emit())
-	check_now.tooltip_text = "Look on GitHub for a newer version now."
-	upd.add_child(check_now)
-	vb.add_child(upd)
-	_update_check = _check(vb, "Check for updates on launch", "Tells you when a new version is out. Nothing is downloaded unless you click Update.", "update_check")
-
-	# Save: backups, moving your save to another PC, starting over.
-	var save_label := Label.new()
-	save_label.text = "Save"
-	vb.add_child(save_label)
+	# -- Save: your progress, and updates.
+	var sv: VBoxContainer = _pages.save
 	var save_row := HFlowContainer.new()
 	save_row.add_theme_constant_override("h_separation", 6)
 	save_row.add_theme_constant_override("v_separation", 6)
@@ -182,21 +201,33 @@ func _ready() -> void:
 	_reset_button = _button("Reset save...", _on_reset)
 	_reset_button.add_theme_color_override("font_color", Color("ff8a8a"))
 	save_row.add_child(_reset_button)
-	vb.add_child(save_row)
+	sv.add_child(save_row)
+	var upd := HBoxContainer.new()
+	upd.add_theme_constant_override("separation", 6)
+	var ver := Label.new()
+	ver.text = "Version %s" % ProjectSettings.get_setting("application/config/version", "?")
+	ver.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	upd.add_child(ver)
+	var check_now := _button("Check for update", func(): update_check_requested.emit())
+	check_now.tooltip_text = "Look on GitHub for a newer version now."
+	upd.add_child(check_now)
+	sv.add_child(upd)
+	_update_check = _check(sv, "Check for updates on launch", "Tells you when a new version is out. Nothing is downloaded unless you click Update.", "update_check")
 
-	var bottom := HBoxContainer.new()
+	# Always there, whatever tab is open.
+	_bottom = HBoxContainer.new()
 	var stats := _button("Stats", func(): stats_requested.emit())
 	stats.tooltip_text = "Totals: coins earned, time played, best fish..."
-	bottom.add_child(stats)
+	_bottom.add_child(stats)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(spacer)
+	_bottom.add_child(spacer)
 	var help := _button("Help", func(): help_requested.emit())
 	help.tooltip_text = "How to play and all shortcuts (F1)"
-	bottom.add_child(help)
-	bottom.add_child(_button("Close", func(): closed.emit()))
-	vb.add_child(bottom)
-	_fit.call_deferred()
+	_bottom.add_child(help)
+	_bottom.add_child(_button("Close", func(): closed.emit()))
+	_outer.add_child(_bottom)
+	set_tab(_tab)
 
 
 func _process(dt: float) -> void:
@@ -209,14 +240,44 @@ func _process(dt: float) -> void:
 # Size the panel to its content, but never bigger than the window:
 # it scrolls when the window is too short (or, rarely, too narrow).
 func _fit() -> void:
-	if _content == null:
+	if _pages.is_empty():
 		return
-	var want := _content.get_combined_minimum_size()
-	var max_w := maxf(200.0, size.x - 48.0)
-	var w := minf(maxf(want.x, 380.0), max_w)
-	_scroll.custom_minimum_size.x = w
-	_content.custom_minimum_size.x = w - 14.0   # room for the scrollbar
-	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, maxf(80.0, size.y - 48.0))
+	var want := maxf(_tab_row.get_combined_minimum_size().x, _bottom.get_combined_minimum_size().x)
+	for t in TABS:
+		var pg: Control = _pages[t]
+		pg.custom_minimum_size.x = 0.0
+		want = maxf(want, pg.get_combined_minimum_size().x + 14.0)
+	var w := minf(maxf(want, 380.0), maxf(200.0, size.x - 48.0))
+	_outer.custom_minimum_size.x = w
+	var page: Control = _pages[_tab]
+	page.custom_minimum_size.x = w - 14.0       # room for the scrollbar
+	# Every tab gets the tallest page's height, so the panel (and its tab
+	# row) doesn't jump around when you switch tabs.
+	var tallest := 0.0
+	for t in TABS:
+		tallest = maxf(tallest, (_pages[t] as Control).get_combined_minimum_size().y)
+	var chrome := _outer.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	_scroll.custom_minimum_size.y = minf(tallest, maxf(60.0, size.y - 48.0 - chrome))
+
+
+func set_tab(t: String) -> void:
+	_tab = t
+	for k in TABS:
+		_pages[k].visible = k == t
+		var b: Button = _tab_buttons[k]
+		var tight := size.x > 0.0 and size.x < 460.0
+		for state in ["normal", "hover", "pressed"]:
+			var st: StyleBox = tab_style_tight if tight else tab_style
+			if k == t and st != null:
+				b.add_theme_stylebox_override(state, st)
+			else:
+				b.remove_theme_stylebox_override(state)
+	_scroll.scroll_vertical = 0
+	_fit.call_deferred()
+
+
+func next_tab() -> void:
+	set_tab(TABS[(TABS.find(_tab) + 1) % TABS.size()])
 
 
 # Show the current values without re-emitting change signals.

@@ -25,7 +25,7 @@ Your save is stored separately (see [Saves and Backups](#saves-and-backups)), so
 
 ### Updates
 
-From v0.2.0 on, fishy checks GitHub for a new version a few seconds after launch. If one is out, it shows what's new and asks first: **Update and restart** downloads the new `fishy.exe`, swaps it in and restarts, and **Later** leaves everything as is. You can also check from **Settings > Check for update**, or turn the launch check off. If you're on v0.1.0, download v0.2.0 once by hand.
+From v0.2.0 on, fishy checks GitHub for a new version a few seconds after launch. If one is out, it shows what's new and asks first: **Update and restart** downloads the new `fishy.exe`, swaps it in and restarts, and **Later** leaves everything as is. You can also check from **Settings > Save > Check for update**, or turn the launch check off there. If you're on v0.1.0, download v0.2.0 once by hand.
 
 > [!NOTE]
 > `fishy.exe` is not code-signed, so Windows Defender SmartScreen may show a warning on first launch. Click **More info**, then **Run anyway**.
@@ -224,7 +224,7 @@ Looks:
 | `Q` | What a click drops: auto, or a food |
 | `Space` | Collect all coins |
 | `L` | Open fish list |
-| `Tab` | Next shop tab (Fish, Food, Upgrades, Pearls) |
+| `Tab` | Next shop tab (Fish, Food, Upgrades, Pearls), or next settings tab while settings are open |
 | `O` | Pearls and moving to a new tank |
 | `S` | Toggle shop pop-up (compact layout) |
 | `C` | Toggle compact / full layout |
@@ -300,7 +300,7 @@ fishy/
     ├── water.gdshader        # Water light: rays, depth gradient, sand shimmer, night and dawn/dusk
     ├── retro.gdshader        # Retro screen: scanlines, glow, dark corners
     └── ui/                   # Cards and panels shown over the tank
-        ├── settings_panel.gd # Settings overlay
+        ├── settings_panel.gd # Settings overlay (tabs: Window, Look, Game, Save)
         ├── fish_card.gd      # Fish naming, stats, sell / cure / revive / flush
         ├── fish_list.gd      # Fish roster
         ├── pearl_card.gd     # Pearl perks and moving to a new tank

@@ -280,6 +280,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_toggle_settings()
 	elif k == KEY_F1 or event.unicode == 63:      # F1 or "?"
 		_toggle_help()
+	elif k == KEY_TAB and settings_panel.visible:
+		settings_panel.next_tab()
 	elif settings_panel.visible or fish_card.visible or info_card.visible or help_card.visible or fish_list.visible or update_card.visible or pearl_card.visible:
 		handled = false
 	elif k == KEY_Z and event.ctrl_pressed:
@@ -1403,6 +1405,8 @@ func _build_ui() -> void:
 
 	settings_panel = SettingsPanel.new()
 	settings_panel.visible = false
+	settings_panel.tab_style = _tab_on
+	settings_panel.tab_style_tight = _tab_on_tight
 	settings_panel.changed.connect(_set_setting)
 	settings_panel.snap_requested.connect(_snap_to_corner)
 	settings_panel.reset_requested.connect(_reset_game)
@@ -1567,6 +1571,7 @@ func _toggle_settings() -> void:
 	if settings_panel.visible:
 		shop_popup.visible = false
 		settings_panel.sync(settings.values)
+		settings_panel.set_tab(settings_panel._tab)   # reopens on the last tab, at the top
 
 
 func _open_fish_card(f) -> void:
