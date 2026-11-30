@@ -5,6 +5,13 @@ extends RefCounted
 
 const ENTRIES := [
 	{
+		"version": "0.6.1",
+		"notes": [
+			"The $75 fish that loves pats is now the Axolotl, with a new look. Yours keep their levels and names.",
+			"Fixed: algae eaters had a dark box behind them with water light on.",
+		],
+	},
+	{
 		"version": "0.6.0",
 		"notes": [
 			"Visitors: now and then a golden fish, a sea turtle, a message in a bottle, lanternfish at night or, in moved-to tanks, a whale swims by. Click it before it leaves for a gift.",
