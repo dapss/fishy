@@ -21,6 +21,8 @@ const WIDGETS := ["tiny", "small", "normal"]
 const WIDGET_NAMES := ["Tiny", "Small", "Normal"]
 const SCALES := [0.8, 1.0, 1.25, 1.5]
 const SCALE_NAMES := ["80%", "100%", "125%", "150%"]
+const DAYNIGHT := ["clock", "day", "night"]
+const DAYNIGHT_NAMES := ["Clock", "Day", "Night"]
 
 var _borderless: CheckButton
 var _on_top: CheckButton
@@ -39,6 +41,8 @@ var _dirt: CheckButton
 var _fish_death: CheckButton
 var _water_fx: CheckButton
 var _retro: CheckButton
+var _visitors: CheckButton
+var _daynight: OptionButton
 var _reset_button: Button
 var _reset_armed := 0.0
 var _scroll: ScrollContainer
@@ -120,6 +124,10 @@ func _ready() -> void:
 
 	_water_fx = _check(vb, "Water light", "Light rays from the surface, deeper water and shimmering sand. Off saves a little battery.", "water_fx")
 	_retro = _check(vb, "Retro screen", "Scanlines and a soft glow on bright things, like an old monitor.", "retro")
+	_daynight = _option(vb, "Day and night", DAYNIGHT_NAMES)
+	_daynight.tooltip_text = "Clock: the tank follows your clock through dawn, day, dusk and night. Day or Night: always that.\nDay fish sleep at night; night fish earn more."
+	_daynight.item_selected.connect(func(i): changed.emit("daynight", DAYNIGHT[i]))
+	_visitors = _check(vb, "Visitors", "Now and then something rare swims by. Click it before it leaves for a gift.", "visitors")
 	_dirt = _check(vb, "Tank gets dirty", "Grime builds up on the glass; scrub it off in clean mode (W). Off: the tank stays spotless.", "dirt")
 	_fish_death = _check(vb, "Fish can die from dirt", "A tank left fully covered starts losing fish (you can revive them with medicine). Off: the worst is losing levels.", "fish_death")
 	_eco = _check(vb, "Battery saver", "Drop to 10 FPS while you're using another window.", "eco")
@@ -233,6 +241,8 @@ func sync(values: Dictionary) -> void:
 	_dirt.set_pressed_no_signal(values.get("dirt", true))
 	_water_fx.set_pressed_no_signal(values.get("water_fx", true))
 	_retro.set_pressed_no_signal(values.get("retro", false))
+	_visitors.set_pressed_no_signal(values.get("visitors", true))
+	_daynight.select(max(0, DAYNIGHT.find(values.get("daynight", "clock"))))
 	_fish_death.set_pressed_no_signal(values.get("fish_death", true))
 	_fish_death.disabled = not values.get("dirt", true)
 	_reset_armed = 0.0

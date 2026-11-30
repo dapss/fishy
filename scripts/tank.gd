@@ -9,6 +9,7 @@ signal fish_died(fish)                # dirty water killed a fish
 signal spotless                       # scrubbed a dirty tank completely clean
 signal fish_eaten(prey, hunter)       # a shark ate a guppy
 signal food_out(kind)                 # wanted to drop a food that's sold out
+signal visitor_caught(kind: String, at: Vector2)   # clicked a visitor before it left
 
 const Data = preload("res://scripts/data.gd")
 const Dirt = preload("res://scripts/dirt.gd")
@@ -104,6 +105,8 @@ class Fish extends RefCounted:
 	var graze_face := 0       # algae eater: which way to face at its target (mouth to the grime)
 	var fry := false          # hatchery guppy: shark food. Takes no room, makes no coins, isn't saved
 	var xp_extra := 0.0       # Quick learners: fractions of an XP point saved up
+	var asleep := false       # dozing near the bottom at night
+	var zzz := 0.0            # until the next little "z"
 
 
 var font: Font
@@ -179,6 +182,21 @@ const WATER_MARK := Color(1.0 / 255.0, 2.0 / 255.0, 3.0 / 255.0)
 const SAND_MARK := Color(3.0 / 255.0, 2.0 / 255.0, 1.0 / 255.0)
 var water_fx := false
 var retro_fx := false
+
+# Day and night, from the computer's clock (or always one, in settings).
+var daynight := "clock"           # clock | day | night
+var hour_override := -1.0         # for testing: pretend it's this hour
+var night := 0.0                  # 0 day .. 1 night
+var warm := 0.0                   # dawn and dusk: warm light at the surface
+var _light_t := 0.0
+
+# Visitors: one rare passer-by at a time. Not saved.
+var visitors_enabled := true
+var whale_ok := false             # the whale only visits tanks you've moved to
+var visitor := {}                 # {kind, pos, dir, speed, w, h, t, phase}
+var _visitor_wait := Data.VISITOR_FIRST
+var _visitor_sprites := {}
+var blessing_time := 0.0          # sea turtle: coins worth more for a while
 var _water_mat: ShaderMaterial
 var _retro: ColorRect
 
@@ -200,6 +218,8 @@ func _ready() -> void:
 			_mood_sprites[i] = {}
 			for m in moods:
 				_mood_sprites[i][m] = _build_sprite(moods[m])
+	for k in Data.VISITORS:
+		_visitor_sprites[k] = _build_sprite(Data.VISITORS[k])
 	for i in 18:
 		motes.append({
 			"pos": Vector2(randf() * cols, randf() * rows),
@@ -285,6 +305,8 @@ func _fit_effects() -> void:
 		_water_mat.set_shader_parameter("bg_col", _rgb(C_BG))
 		_water_mat.set_shader_parameter("water_mark", _rgb(WATER_MARK))
 		_water_mat.set_shader_parameter("sand_mark", _rgb(SAND_MARK))
+	_water_mat.set_shader_parameter("night", night)
+	_water_mat.set_shader_parameter("warm", warm)
 	_retro.visible = retro_fx
 	if retro_fx:
 		_retro.position = origin
@@ -294,6 +316,205 @@ func _fit_effects() -> void:
 
 func _rgb(c: Color) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
+
+
+# ---------------------------------------------------------------- day and night
+
+func set_daynight(mode: String) -> void:
+	daynight = mode
+	_light_t = 0.0
+	_update_light(0.0)
+
+
+# 0 by day, 1 at night, easing over dusk (6-8 pm) and dawn (5-7 am).
+static func night_at(h: float) -> float:
+	if h >= 7.0 and h < 18.0:
+		return 0.0
+	if h >= 18.0 and h < 20.0:
+		return smoothstep(18.0, 20.0, h)
+	if h >= 5.0 and h < 7.0:
+		return 1.0 - smoothstep(5.0, 7.0, h)
+	return 1.0
+
+
+# Warm light at the surface around sunrise (6 am) and sunset (7 pm).
+static func warm_at(h: float) -> float:
+	return clampf(maxf(0.0, 1.0 - absf(h - 19.0) / 1.2) + maxf(0.0, 1.0 - absf(h - 6.0) / 1.2), 0.0, 1.0)
+
+
+func _update_light(dt: float) -> void:
+	_light_t -= dt
+	if _light_t > 0.0:
+		return
+	_light_t = 1.0           # the light changes slowly: once a second is plenty
+	var h := hour_override
+	if h < 0.0:
+		var t := Time.get_time_dict_from_system()
+		h = t.hour + t.minute / 60.0 + t.second / 3600.0
+	match daynight:
+		"day":
+			night = 0.0
+			warm = 0.0
+		"night":
+			night = 1.0
+			warm = 0.0
+		_:
+			night = night_at(h)
+			warm = warm_at(h)
+	if _water_mat != null:
+		_water_mat.set_shader_parameter("night", night)
+		_water_mat.set_shader_parameter("warm", warm)
+
+
+# ---------------------------------------------------------------- visitors
+
+func _update_visitor(dt: float) -> void:
+	if visitor.is_empty():
+		if not visitors_enabled or get_window().mode == Window.MODE_MINIMIZED:
+			return
+		_visitor_wait -= dt
+		if _visitor_wait <= 0.0:
+			_visitor_wait = randf_range(Data.VISITOR_EVERY.x, Data.VISITOR_EVERY.y)
+			spawn_visitor("")
+		return
+	var v := visitor
+	v.t += dt
+	v.pos.x += v.dir * v.speed * dt
+	var vd: Dictionary = Data.VISITORS[v.kind]
+	# A golden glint trails the golden fish and the lanternfish.
+	if (v.kind == "goldfish" or v.kind == "lanterns") and randf() < dt * 5.0:
+		var tail: Vector2 = v.pos + Vector2(0.0 if v.dir > 0 else float(v.w), randf_range(0.0, float(v.h)))
+		sparks.append({"pos": tail, "vel": Vector2(-0.8 * v.dir, randf_range(-0.3, 0.3)), "life": 0.7, "max": 0.7,
+			"glyph": ".", "color": vd.get("glow", vd.color), "drag": 0.3, "grav": 0.0})
+	if (v.dir > 0 and v.pos.x > cols) or (v.dir < 0 and v.pos.x < -v.w):
+		visitor = {}
+
+
+# Sends a visitor across the tank ("" picks one at random). False if none fits.
+func spawn_visitor(kind: String) -> bool:
+	if kind == "":
+		kind = _pick_visitor()
+	if kind == "" or not Data.VISITORS.has(kind):
+		return false
+	var vd: Dictionary = Data.VISITORS[kind]
+	var spr: Dictionary = _visitor_sprites[kind]
+	var w: int = String(spr.r[0][0]).length()
+	var h: int = spr.r[0].size()
+	if w > cols - 4 or h > sand_row() - 3:
+		return false
+	var dir := 1 if randf() < 0.5 else -1
+	var y: float
+	match String(vd.lane):
+		"surface":
+			y = 2.0
+		"deep":
+			y = randf_range(sand_row() * 0.35, sand_row() - h - 1.0)
+		_:
+			y = randf_range(3.0, sand_row() - h - 2.0)
+	y = clampf(y, 2.0, maxf(2.0, sand_row() - h - 1.0))
+	visitor = {
+		"kind": kind, "pos": Vector2(-w if dir > 0 else cols, y), "dir": dir,
+		"speed": (cols + w) / float(vd.cross), "w": w, "h": h, "t": 0.0, "phase": randf() * TAU,
+	}
+	sfx.emit("sparkle", 0.35)
+	return true
+
+
+func _pick_visitor() -> String:
+	var pool := []
+	var total := 0
+	for k in Data.VISITORS:
+		var vd: Dictionary = Data.VISITORS[k]
+		if vd.get("night", false) and night < 0.5:
+			continue
+		if int(vd.get("moves", 0)) > 0 and not whale_ok:
+			continue
+		pool.append(k)
+		total += int(vd.weight)
+	var r := randi() % maxi(1, total)
+	for k in pool:
+		r -= int(Data.VISITORS[k].weight)
+		if r < 0:
+			return k
+	return ""
+
+
+func _visitor_bob() -> float:
+	var amp := 0.25 if visitor.kind == "bottle" else 0.15
+	return sin(time * 1.6 + float(visitor.phase)) * amp
+
+
+func _visitor_hit(p: Vector2) -> bool:
+	if visitor.is_empty():
+		return false
+	var top: Vector2 = visitor.pos + Vector2(0, _visitor_bob())
+	return Rect2(top - Vector2(0.5, 0.5), Vector2(visitor.w, visitor.h) + Vector2(1.0, 1.0)).has_point(p)
+
+
+func _catch_visitor() -> void:
+	var v := visitor
+	var vd: Dictionary = Data.VISITORS[v.kind]
+	var c: Vector2 = v.pos + Vector2(v.w, v.h) * 0.5
+	c.x = clampf(c.x, 2.0, cols - 3.0)
+	flashes.append({"pos": c, "life": 0.6, "max": 0.6, "size": 5.0})
+	var col: Color = vd.get("glow", vd.color)
+	for k in 24:
+		var a := randf() * TAU
+		var sp := randf_range(3.0, 9.0)
+		sparks.append({"pos": c, "vel": Vector2(cos(a) * sp, sin(a) * sp * 0.55), "life": randf_range(0.6, 1.3),
+			"glyph": "*+.'"[randi() % 4], "color": col.lightened(0.3)})
+	var p := _popup(String(vd.name) + "!", c + Vector2(0, -1.5), Color("fff3a0"))
+	p.life = 2.2
+	sfx.emit("sparkle", 1.0)
+	visitor = {}
+	visitor_caught.emit(String(v.kind), c)
+
+
+# A visitor's gift of coins: they sink to the sand like any others.
+func drop_gift_coins(at: Vector2, total: float, pieces: int) -> void:
+	for k in pieces:
+		var dx := randf_range(-3.0, 3.0) if pieces > 1 else 0.0
+		coins.append({
+			"pos": Vector2(clampf(at.x + dx, 1.5, cols - 2.5), at.y),
+			"value": maxf(1.0, round(total / pieces)), "landed": false, "life": COIN_LIFE,
+			"count": 1 if pieces > 1 else 5,
+		})
+
+
+func _draw_visitor(behind: bool) -> void:
+	if visitor.is_empty():
+		return
+	var vd: Dictionary = Data.VISITORS[visitor.kind]
+	if bool(vd.get("behind", false)) != behind:
+		return
+	var spr: Dictionary = _visitor_sprites[visitor.kind]
+	var frames: Array = spr.r if visitor.dir > 0 else spr.l
+	var fr: Array = frames[int(float(visitor.t) * 3.0) % frames.size()]
+	var mask: Array = spr.mr if visitor.dir > 0 else spr.ml
+	var hot := _visitor_hit(mouse_cell)
+	var fade := clampf(float(visitor.t), 0.0, 1.0)
+	var glow: Color = vd.get("glow", vd.color)
+	glow = glow.lerp(Color("ffffff"), 0.4 + 0.4 * sin(time * 3.0 + float(visitor.phase)))
+	var pal := {" ": vd.color as Color, "a": vd.accent as Color, "e": Color("ffffff"), "g": glow}
+	for key in pal:
+		var c: Color = pal[key]
+		if hot:
+			c = c.lightened(0.25)
+		c.a *= fade * (0.75 if behind else 1.0)
+		pal[key] = c
+	var y0: float = visitor.pos.y + _visitor_bob()
+	for k in fr.size():
+		var row: String = fr[k]
+		var mrow: String = mask[k] if k < mask.size() else ""
+		for i in row.length():
+			var ch := row[i]
+			if ch == " ":
+				continue
+			var x: float = visitor.pos.x + i
+			if x < 1.0 or x > cols - 2.0:
+				continue
+			var m := mrow[i] if i < mrow.length() else " "
+			_put(x, y0 + k, ch, pal.get(m, pal[" "]))
 
 
 func sand_row() -> int:
@@ -403,6 +624,8 @@ func reset() -> void:
 	boost_time = 0.0
 	gourmet_time = 0.0
 	golden_time = 0.0
+	blessing_time = 0.0
+	visitor = {}
 	for k in food_stock:
 		food_stock[k] = 0
 	food_choice = "auto"
@@ -438,6 +661,8 @@ func water_mult() -> float:
 		m *= Data.SPARKLE_BONUS
 	if golden_time > 0.0:
 		m *= Data.GOLDEN_BONUS
+	if blessing_time > 0.0:
+		m *= Data.BLESSING_BONUS
 	return m
 
 
@@ -445,8 +670,27 @@ func estimate_rate() -> float:
 	var r := 0.0
 	for f in fishes:
 		if f.hunger < 1.0 and not f.dead and f.weak <= 0.0 and not f.fry:
+			r += fish_value(f) / coin_interval(f) * pace(f)
+	return r
+
+
+# What the tank earns with every fish fed: visitor gifts are sized from it,
+# so a gift is worth the same whether or not the fish are hungry right now.
+func potential_rate() -> float:
+	var r := 0.0
+	for f in fishes:
+		if not f.dead and not f.fry:
 			r += fish_value(f) / coin_interval(f)
 	return r
+
+
+# How fast a fish's coin clock runs: slower asleep, faster for night fish at night.
+func pace(f: Fish) -> float:
+	if f.asleep:
+		return Data.SLEEP_PACE
+	if night > 0.0 and Data.NOCTURNAL.has(f.species):
+		return 1.0 + Data.NIGHT_BONUS * night
+	return 1.0
 
 
 func living() -> int:
@@ -613,6 +857,8 @@ func _process(dt: float) -> void:
 	_update_hatchery(dt)
 	_update_misc(dt)
 	_update_dirt(dt)
+	_update_light(dt)
+	_update_visitor(dt)
 	_update_hover()
 	queue_redraw()
 	_top_layer.queue_redraw()
@@ -652,7 +898,7 @@ func _update_fish(dt: float) -> void:
 		if f.fry:
 			f.hunger = 0.0
 		else:
-			f.hunger = min(1.0, f.hunger + dt / Data.hunger_time(f.species))
+			f.hunger = min(1.0, f.hunger + dt / Data.hunger_time(f.species) * (Data.SLEEP_PACE if f.asleep else 1.0))
 		f.weak = maxf(0.0, f.weak - dt)
 		var spd := f.speed * (0.5 if f.sick else 1.0)
 		f.super_time = maxf(0.0, f.super_time - dt)
@@ -731,8 +977,22 @@ func _update_fish(dt: float) -> void:
 				spd *= 1.7
 				chasing = true
 
+		# Night: day fish doze near the bottom, unless food or a shark wakes them.
+		var sleepy := night > 0.6 and Data.SLEEPERS.has(f.species) and f.super_time <= 0.0 and not f.fry
+		var was_asleep := f.asleep
+		f.asleep = sleepy and not chasing
+		if f.asleep:
+			spd *= 0.3
+			if not was_asleep:
+				f.wander_timer = 0.0            # off to find a quiet spot
+			f.zzz -= dt
+			if f.zzz <= 0.0:
+				f.zzz = randf_range(3.0, 6.0)
+				var zp := _popup("z", f.pos + Vector2(f.w * 0.5 + 0.5 * f.facing, -0.5), Color("8fa8c8"))
+				zp.life = 1.6
+
 		f.wander_timer -= dt
-		f.anim += dt * 0.6                      # slow idle wag even when still
+		f.anim += dt * (0.2 if f.asleep else 0.6)   # slow idle wag even when still
 		f.blink -= dt
 		f.next_blink -= dt
 		if f.next_blink <= 0.0:
@@ -743,6 +1003,9 @@ func _update_fish(dt: float) -> void:
 			if mope != "":
 				f.target.y = randf_range(floor_y() - 5.0, floor_y() - 3.0)
 			f.wander_timer = randf_range(1.5, 3.0) if _is_cleaner(f) else randf_range(3.0, 9.0)
+			if f.asleep:
+				f.target = _clamp_fish(f, Vector2(f.target.x, sand_row() - f.h - randf_range(0.5, 2.5)))
+				f.wander_timer = randf_range(8.0, 16.0)
 
 		var dir := f.target - f.pos
 		var dist := dir.length()
@@ -773,7 +1036,7 @@ func _update_fish(dt: float) -> void:
 
 		# Drop coins while not starving (and not still weak from being revived).
 		if f.hunger < 1.0 and f.weak <= 0.0 and not f.fry:
-			f.coin_timer += dt
+			f.coin_timer += dt * pace(f)
 			if f.coin_timer >= coin_interval(f):
 				f.coin_timer = 0.0
 				coins.append({
@@ -1298,6 +1561,7 @@ func _update_dirt(dt: float) -> void:
 	boost_time = maxf(0.0, boost_time - dt)
 	gourmet_time = maxf(0.0, gourmet_time - dt)
 	golden_time = maxf(0.0, golden_time - dt)
+	blessing_time = maxf(0.0, blessing_time - dt)
 	if not dirt_enabled:
 		full_time = 0.0
 		for f in fishes:
@@ -1504,6 +1768,10 @@ func _gui_input(event: InputEvent) -> void:
 		_update_cursor()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
+			if _visitor_hit(mouse_cell):
+				_catch_visitor()
+				accept_event()
+				return
 			if event.double_click:
 				var fd := _fish_at(mouse_cell)
 				if fd != null:
@@ -1582,7 +1850,7 @@ func _update_cursor() -> void:
 	if clean_mode:
 		if _on_glass(mouse_cell):
 			shape = Control.CURSOR_CAN_DROP
-	elif _coin_near(mouse_cell):
+	elif _coin_near(mouse_cell) or _visitor_hit(mouse_cell):
 		shape = Control.CURSOR_POINTING_HAND
 	elif in_water(mouse_cell):
 		shape = Control.CURSOR_CROSS
@@ -1624,7 +1892,13 @@ func _put(x: float, y: float, text: String, color: Color) -> void:
 func _water_color(y: float) -> Color:
 	var water_rows := sand_row() - 1
 	var t: float = clampf((floor(y) - 1.0) / maxf(1.0, water_rows - 1.0), 0.0, 1.0)
-	return C_WATER_TOP.lerp(C_WATER_BOTTOM, t)
+	var c := C_WATER_TOP.lerp(C_WATER_BOTTOM, t)
+	return c.lerp(c.darkened(0.45), night)
+
+
+# Scenery and fish get a little darker at night; bright things don't.
+func _dim(c: Color, amount := 0.4) -> Color:
+	return c if night <= 0.0 else c.darkened(amount * night)
 
 
 # What to paint water with: the marker when the shader lights it.
@@ -1649,13 +1923,17 @@ func _draw() -> void:
 	for m in motes:
 		_put(m.pos.x, m.pos.y, ".", Color(0.6, 0.8, 1.0, 0.12))
 
+	# A whale passes far behind everything, even the seaweed.
+	_draw_visitor(true)
+
 	# Glass.
 	var inner := cols - 2
-	_put(0, 0, "+" + "-".repeat(inner) + "+", C_GLASS)
-	_put(0, rows - 1, "+" + "-".repeat(inner) + "+", C_GLASS)
+	var glass := _dim(C_GLASS, 0.25)
+	_put(0, 0, "+" + "-".repeat(inner) + "+", glass)
+	_put(0, rows - 1, "+" + "-".repeat(inner) + "+", glass)
 	for r in range(1, rows - 1):
-		_put(0, r, "|", C_GLASS)
-		_put(cols - 1, r, "|", C_GLASS)
+		_put(0, r, "|", glass)
+		_put(cols - 1, r, "|", glass)
 
 	# Water surface.
 	var surf := ""
@@ -1666,13 +1944,13 @@ func _draw() -> void:
 			surf += " "   # leave a gap for the feeder
 		else:
 			surf += "~" if (i + shift) % 5 < 3 else "-"
-	_put(1, 1, surf, C_SURFACE)
+	_put(1, 1, surf, _dim(C_SURFACE, 0.35).lerp(Color("ffb070"), warm * 0.35))
 
 	# Sand.
 	var sand := ""
 	for i in inner:
 		sand += SAND[(i * 7 + i * i * 3) % SAND.length()]
-	_put(1, sand_row(), sand, C_SAND)
+	_put(1, sand_row(), sand, _dim(C_SAND, 0.45))
 
 	# Seaweed.
 	for wd in weeds:
@@ -1680,18 +1958,18 @@ func _draw() -> void:
 		var h: int = min(int(wd.h), sand_row() - 3)
 		for k in h:
 			var ch := "(" if (k + int(time * 1.5 + wd.phase)) % 2 == 0 else ")"
-			_put(x, sand_row() - 1 - k, ch, C_WEED.lerp(C_WEED_TIP, float(k) / max(1, h)))
+			_put(x, sand_row() - 1 - k, ch, _dim(C_WEED.lerp(C_WEED_TIP, float(k) / max(1, h)), 0.45))
 
 	# Castle.
 	if has_castle:
 		var cx: float = floor(cols * 0.62)
 		for k in CASTLE.size():
-			_put(cx, sand_row() - CASTLE.size() + k, CASTLE[k], C_CASTLE)
+			_put(cx, sand_row() - CASTLE.size() + k, CASTLE[k], _dim(C_CASTLE, 0.4))
 		_put(cx + 3, sand_row() - CASTLE.size(), ">" if int(time * 2.0) % 2 == 0 else "}", Color("b85a5a"))
 
 	# Auto-feeder hanging at the surface.
 	if feeder_level > 0:
-		_put(_feeder_x(), 1, "[::]", C_FEEDER)
+		_put(_feeder_x(), 1, "[::]", _dim(C_FEEDER, 0.3))
 
 	for fd in foods:
 		var fk: Dictionary = Data.FOODS[fd.kind]
@@ -1703,7 +1981,7 @@ func _draw() -> void:
 		_put(b.pos.x, b.pos.y, ch, C_BUBBLE)
 
 	for s in snails:
-		_put(s.x, floor_y(), SNAIL_RIGHT if s.dir > 0 else SNAIL_LEFT, C_SNAIL)
+		_put(s.x, floor_y(), SNAIL_RIGHT if s.dir > 0 else SNAIL_LEFT, _dim(C_SNAIL, 0.3))
 
 	# Coins: a pile grows as more coins land on it; color shows its value.
 	for c in coins:
@@ -1780,6 +2058,8 @@ func _draw_overlay() -> void:
 			var ly := maxf(1.0, f.pos.y - 1.0 + sin(time * 1.2 + f.phase) * 0.15)
 			_ci.draw_rect(Rect2(origin + Vector2(lx, ly) * cell, Vector2(label.length(), 1) * cell), Color(0.03, 0.05, 0.08, 0.7))
 			_put(lx, ly, label, Color("ff8a8a"))
+
+	_draw_visitor(false)
 
 	for p in popups:
 		var a: float = clamp(p.life / 0.6, 0.0, 1.0)
@@ -1925,6 +2205,8 @@ func _draw_fish(f: Fish) -> void:
 		c = c.lerp(gray, dim)
 		if f.sick:
 			c = c.lerp(C_SICK, 0.4)
+		if key != "g":
+			c = _dim(c, 0.35)
 		if f == hovered:
 			c = c.lightened(0.15)
 		palette[key] = c
@@ -1932,7 +2214,7 @@ func _draw_fish(f: Fish) -> void:
 	var bob := sin(time * 2.0 + f.phase) * 0.12
 	if f.super_time > 0.0:
 		bob -= absf(sin(time * 5.0 + f.phase)) * 0.45   # happy little hops
-	var blinking := f.blink > 0.0 or f.hunger >= 1.0
+	var blinking := f.blink > 0.0 or f.hunger >= 1.0 or f.asleep
 
 	if f == hovered:
 		var pad := Vector2(cell.x * 0.6, cell.y * 0.35)

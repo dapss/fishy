@@ -862,6 +862,52 @@ func _species_note(i: int, prefix := "") -> String:
 	return ""
 
 
+# Caught a visitor: hand out its gift. Gifts are sized from what the tank
+# earns, so they're worth the click at any stage of the game.
+func _on_visitor(kind: String, at: Vector2) -> void:
+	stats.visitors = int(stats.get("visitors", 0)) + 1
+	var vd: Dictionary = Data.VISITORS[kind]
+	var rate := maxf(1.0, tank.potential_rate())
+	match String(vd.gift):
+		"coins":
+			var total := floorf(rate * float(vd.seconds))
+			tank.drop_gift_coins(at, total, int(vd.pieces))
+			_say("%s! It left $%s in coins." % [vd.name, Data.fmt(total)])
+		"blessing":
+			tank.blessing_time = minf(tank.blessing_time + Data.BLESSING_TIME, Data.BLESSING_TIME * 2.0)
+			_say("Turtle's blessing! +%d%% coins for %s." % [int(round((Data.BLESSING_BONUS - 1.0) * 100.0)), Data.fmt_time(tank.blessing_time)])
+		"golden":
+			tank.golden_time = minf(tank.golden_time + float(vd.seconds), Data.GOLDEN_TIME * 3.0)
+			_say("The lanternfish leave a glow: coins x%s for %s." % [str(Data.GOLDEN_BONUS), Data.fmt_time(tank.golden_time)])
+		"bottle":
+			_open_bottle(at)
+	_save_game()
+	_refresh()
+
+
+# A message in a bottle: a note, and food for the fish you have.
+func _open_bottle(at: Vector2) -> void:
+	var kinds := []
+	for f in tank.fishes:
+		var k := Data.food_of(f.species)
+		if not f.dead and not f.fry and Data.PAID_FOODS.has(k) and not kinds.has(k):
+			kinds.append(k)
+	var got := []
+	for k in kinds:
+		var n := mini(int(Data.FOODS[k].pack), food_cap() - int(tank.food_stock.get(k, 0)))
+		if n > 0:
+			tank.food_stock[k] = int(tank.food_stock.get(k, 0)) + n
+			got.append("%d %s" % [n, String(Data.FOODS[k].name).to_lower()])
+	var note: String = Data.BOTTLE_NOTES[randi() % Data.BOTTLE_NOTES.size()]
+	if got.is_empty():
+		# Nothing to feed from it (or the stock is full): a few coins instead.
+		var total := floorf(maxf(1.0, tank.potential_rate()) * 60.0)
+		tank.drop_gift_coins(at, total, 3)
+		got.append("$" + Data.fmt(total))
+	_say("A message in a bottle: %s  Inside: %s." % [note, ", ".join(got)])
+	_msg_time = 10.0
+
+
 func _on_spotless() -> void:
 	stats.spotless += 1
 	_say("Sparkling clean! +25%% coins for %d minutes." % int(Data.SPARKLE_TIME / 60.0))
@@ -1150,6 +1196,11 @@ func _build_ui() -> void:
 	tank.spotless.connect(_on_spotless)
 	tank.fish_eaten.connect(_on_fish_eaten)
 	tank.food_out.connect(_on_food_out)
+	tank.visitor_caught.connect(_on_visitor)
+	# For testing the light: --hour=22 pretends it's 10 pm.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hour="):
+			tank.hour_override = float(a.substr(7))
 	# Snail pickups are quieter and rate-limited so they don't get annoying.
 	tank.sfx.connect(func(sound, gain): audio.play(sound, gain, 140 if gain < 0.5 else 45))
 	main_vb.add_child(tank)
@@ -1643,6 +1694,9 @@ func _apply_settings() -> void:
 	tank.dirt_enabled = v.dirt
 	tank.deaths_enabled = v.fish_death
 	tank.set_effects(v.water_fx, v.retro)
+	tank.visitors_enabled = v.visitors
+	if tank.daynight != v.daynight:
+		tank.set_daynight(v.daynight)
 	if not v.dirt and tank.clean_mode:
 		tank.set_clean_mode(false)
 	# Text floating over the desktop is unreadable, so give it a dark backing.
@@ -2013,10 +2067,12 @@ func _refresh() -> void:
 	var rate: float = tank.estimate_rate()
 	var rate_txt := "%.1f" % rate if rate < 100.0 else Data.fmt(rate)
 	var dirt_pct := int(round(tank.dirt_level() * 100.0))
-	stats_label.text = "~$%s/s   fish %d/%d%s%s%s" % [rate_txt, tank.room_used(), capacity(),
+	tank.whale_ok = moves >= 1
+	stats_label.text = "~$%s/s   fish %d/%d%s%s%s%s" % [rate_txt, tank.room_used(), capacity(),
 		"   dirt %d%%" % dirt_pct if settings.values.dirt else "",
 		"   2xXP %s" % Data.fmt_time(tank.gourmet_time) if tank.gourmet_time > 0.0 else "",
-		"   gold %s" % Data.fmt_time(tank.golden_time) if tank.golden_time > 0.0 else ""]
+		"   gold %s" % Data.fmt_time(tank.golden_time) if tank.golden_time > 0.0 else "",
+		"   turtle %s" % Data.fmt_time(tank.blessing_time) if tank.blessing_time > 0.0 else ""]
 	tray.tooltip = "fishy   $%s   (~$%s/s)" % [Data.fmt(money), rate_txt]
 
 	var goal := _next_goal()
@@ -2391,7 +2447,7 @@ func _save_game() -> void:
 		"medicine": medicine,
 		"food": tank.food_stock,
 		"food_seen": food_seen.keys(),
-		"treats": {"gourmet": tank.gourmet_time, "golden": tank.golden_time},
+		"treats": {"gourmet": tank.gourmet_time, "golden": tank.golden_time, "blessing": tank.blessing_time},
 		"dirt": tank.dirt.serialize(),
 		"time": Time.get_unix_time_from_system(),
 	}
@@ -2506,6 +2562,7 @@ func _load_food(d: Dictionary) -> void:
 	if typeof(tr) == TYPE_DICTIONARY:
 		tank.gourmet_time = clampf(float(tr.get("gourmet", 0.0)), 0.0, Data.GOURMET_TIME * 3.0)
 		tank.golden_time = clampf(float(tr.get("golden", 0.0)), 0.0, Data.GOLDEN_TIME * 3.0)
+		tank.blessing_time = clampf(float(tr.get("blessing", 0.0)), 0.0, Data.BLESSING_TIME * 2.0)
 
 
 # Old algae eater upgrades become algae eater fish. Levels that don't fit
@@ -2654,7 +2711,7 @@ func _default_stats() -> Dictionary:
 		"earned_you": 0.0, "earned_snails": 0.0, "earned_offline": 0.0,
 		"coins_you": 0, "coins_snails": 0,
 		"fish_bought": 0, "fish_sold": 0, "food": 0,
-		"fish_died": 0, "fish_revived": 0, "fish_flushed": 0, "spotless": 0, "fish_eaten": 0,
+		"fish_died": 0, "fish_revived": 0, "fish_flushed": 0, "spotless": 0, "fish_eaten": 0, "visitors": 0,
 		"play_seconds": 0.0, "best_money": 0.0,
 		"started": Time.get_unix_time_from_system(),
 	}
@@ -2691,6 +2748,7 @@ func _show_stats() -> void:
 		row.call("  revived", str(int(stats.fish_revived))),
 		row.call("  flushed", str(int(stats.fish_flushed))),
 		row.call("Guppies eaten", str(int(stats.get("fish_eaten", 0)))),
+		row.call("Visitors caught", str(int(stats.get("visitors", 0)))),
 		row.call("Best fish", "" if best == null else "%s, lv %d" % [fish_title(best), best.level]),
 	]
 	_fit_popups()

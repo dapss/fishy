@@ -20,6 +20,8 @@ const DEFAULTS := {
 	"fish_death": true,      # a fully dirty tank can kill fish
 	"water_fx": true,        # light rays, deeper water, shimmering sand
 	"retro": false,          # scanlines and glow, like an old monitor
+	"visitors": true,        # rare passers-by to click for a gift
+	"daynight": "clock",     # clock | day | night
 	"seen_version": "",      # last version whose "what's new" was shown
 	"win_x": -1,             # -1 = let the OS place the window
 	"win_y": -1,

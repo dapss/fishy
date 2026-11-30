@@ -44,6 +44,8 @@ From v0.2.0 on, fishy checks GitHub for a new version a few seconds after launch
 - A Dawa that wants pats instead of food: it droops when it's lonely, and if you keep patting a happy one it bursts into a celebration of fireworks and rainbow confetti, then drops coins twice as often for a minute.
 - Dirty tanks: grime grows on the glass in random algae patches, and you scrub it off by hand in clean mode, with sponge physics (stroke speed, smearing, a sponge that fills up and needs rinsing).
 - Dirty water has consequences: fewer coins, sick fish, lost levels and, if left fully covered, dead fish you can revive with Fish Medicine or flush.
+- Visitors: now and then a golden fish, a sea turtle, a message in a bottle, a school of lanternfish (at night) or, in tanks you've moved to, a whale swims by. Click it before it leaves for a gift sized to your income: coins, a coin bonus or free food.
+- Day and night from your computer's clock: warm light at dawn and dusk, darker water and a moonbeam at night. Day fish (Guppy, Classic, Angel, Betta) doze near the bottom at night, earning and getting hungry more slowly, while the Jellyfish, Octopus and Anglerfish earn 25% more.
 - One-click updates from GitHub releases (always asks first), a per-user installer, and a "What's new" card after each update.
 
 ## How to Play
@@ -193,6 +195,8 @@ Optional settings for running all day:
 Looks:
 - **Water light** (on by default) adds slow light rays from the surface, deeper water toward the sand and a shimmer on the sand. It costs well under a millisecond per frame.
 - **Retro screen** (off by default) adds scanlines and a soft glow around bright characters, like an old monitor.
+- **Day and night** follows your clock by default (**Clock**); pick **Day** or **Night** to keep it that way.
+- **Visitors** (on by default) can be turned off for a calmer tank.
 
 ## Controls
 
@@ -293,7 +297,7 @@ fishy/
     ├── audio.gd              # Procedurally synthesized sound effects
     ├── settings.gd           # Preference defaults and config file persistence
     ├── updater.gd            # GitHub release check, download, and exe swap
-    ├── water.gdshader        # Water light: rays, depth gradient, sand shimmer
+    ├── water.gdshader        # Water light: rays, depth gradient, sand shimmer, night and dawn/dusk
     ├── retro.gdshader        # Retro screen: scanlines, glow, dark corners
     └── ui/                   # Cards and panels shown over the tank
         ├── settings_panel.gd # Settings overlay

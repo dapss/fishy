@@ -356,6 +356,73 @@ const GOLDEN_TIME := 300.0                # coins are worth more
 const GOLDEN_BONUS := 1.5
 const TREAT_PRICE_SECONDS := 120.0        # a treat costs this many seconds of income
 
+# Day and night (from the computer's clock).
+const SLEEPERS := [0, 2, 3, 8]            # Guppy, Classic, Angel, Betta doze at night
+const NOCTURNAL := [7, 11, 12]            # Jellyfish, Octopus, Anglerfish: more coins at night
+const SLEEP_PACE := 0.6                   # asleep: coins and hunger both this much slower
+const NIGHT_BONUS := 0.25                 # night fish: coins this much more often at night
+
+# Visitors: rare passers-by. Click one before it leaves for its gift.
+# Gifts are in seconds of income, so they're worth it at any stage.
+const VISITOR_FIRST := 300.0              # not in the first 5 minutes of play
+const VISITOR_EVERY := Vector2(420.0, 900.0)   # seconds between visitors (random in this range)
+const BLESSING_TIME := 300.0              # turtle: +25% coins for 5 minutes
+const BLESSING_BONUS := 1.25
+const VISITORS := {
+	"goldfish": {
+		"name": "Golden fish", "weight": 35, "cross": 20.0, "lane": "mid",
+		"color": Color("ffd84d"), "accent": Color("ffa62e"),
+		"frames": [["><(((o>"], ["=<(((o>"]],
+		"mask": ["aa   e "],
+		"gift": "coins", "seconds": 180.0, "pieces": 6,
+	},
+	"turtle": {
+		"name": "Sea turtle", "weight": 25, "cross": 40.0, "lane": "mid",
+		"color": Color("7fbf6a"), "accent": Color("a8834f"),
+		"frames": [["  .---.  ", "-(_____)o", "  ^   ^  "], ["  .---.  ", "-(_____)o", "   ^ ^   "]],
+		"mask": ["  aaaaa  ", " aaaaaaae", "         "],
+		"gift": "blessing",
+	},
+	"bottle": {
+		"name": "Message in a bottle", "weight": 25, "cross": 34.0, "lane": "surface",
+		"color": Color("9fd8e8"), "accent": Color("f0e2b6"),
+		"frames": [["(_~_)="]],
+		"mask": ["  a   "],
+		"gift": "bottle",
+	},
+	"lanterns": {
+		"name": "Lanternfish", "weight": 25, "cross": 26.0, "lane": "mid", "night": true,
+		"color": Color("5a7fa6"), "accent": Color("5a7fa6"), "glow": Color("bff4ff"),
+		"frames": [["   ><*   ", "><*   ><*", "    ><*  "]],
+		"mask": ["     g   ", "  g     g", "      g  "],
+		"gift": "golden", "seconds": 180.0,
+	},
+	"whale": {
+		"name": "Whale", "weight": 5, "cross": 38.0, "lane": "deep", "moves": 1, "behind": true,
+		"color": Color("46739a"), "accent": Color("46739a"),
+		"frames": [[
+			"          _.--------._    ",
+			"\\    _.-''            '-. ",
+			" )==(                 o  \\",
+			"/    '-.______________.-' ",
+		]],
+		"mask": [],
+		"gift": "coins", "seconds": 900.0, "pieces": 1,
+	},
+}
+const BOTTLE_NOTES := [
+	"\"Whoever finds this: feed your fish.\"",
+	"\"The sharks are fine. Probably.\"",
+	"\"Day 41. Still no pearls. Send krill.\"",
+	"\"Guppies are just tiny sharks that gave up.\"",
+	"\"If you can read this, the glass is clean enough.\"",
+	"\"Pat the Dawa. Trust me.\"",
+	"\"The Anglerfish says hi. It says hi to everyone.\"",
+	"\"Lost: one snail. Answers to _@'\"",
+	"\"Nothing in here but this note. And some food.\"",
+	"\"The octopus changed color again.\"",
+]
+
 
 static func food_of(species: int) -> String:
 	return SPECIES[species].get("food", "flakes")

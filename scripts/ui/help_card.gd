@@ -15,6 +15,8 @@ const SECTIONS := [
 		"Spend coins in the shop on more fish and upgrades. A snail collects coins for you, the auto-feeder feeds for you.",
 		"Sharks don't eat pellets: a hungry shark hunts guppies. Name a guppy to keep it safe. The Guppy hatchery hatches fry for them, also while the game is closed.",
 		"Your fish keep earning while the game is closed.",
+		"Visitors: now and then something rare swims by, like a golden fish, a sea turtle or a message in a bottle. Click it before it leaves for a gift.",
+		"Day and night follow your clock. At night the Guppy, Classic, Angel and Betta doze near the bottom (slower coins, slower hunger; food wakes them), and the Jellyfish, Octopus and Anglerfish earn more.",
 		"Pearls (O): once a tank has earned $1B, you can move to a new tank. You start over, but get pearls (more the more the tank earned) to spend on perks that last forever. Named Guppies, Dawas, Classics and Angels can come along. Some fish only come to tanks you've moved to.",
 		"The glass gets dirty over time. Dirty water earns less, then makes fish sick ( ~ ), then costs them levels. Left fully covered, fish start to die.",
 		"Clean mode (W): hold the left button and scrub. Slow strokes clean best, fast ones just smear. A grimy sponge cleans badly: right-click to rinse it. Scrub it spotless for +25% coins for a while.",
