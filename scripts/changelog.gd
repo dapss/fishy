@@ -37,7 +37,7 @@ const ENTRIES := [
 			"Two new fish: the Betta, with long rippling fins, and the Stingray, which glides low over the sand.",
 			"The Shark is the top fish now, after the Jellyfish. One guppy keeps a shark full for longer.",
 			"New upgrade, Guppy hatchery: hatches little guppy fry for your sharks to hunt, even while the game is closed.",
-			"While you're away, a Dawa gets lonely but keeps making half its coins instead of stopping.",
+			"While you're away, an Axolotl gets lonely but keeps making half its coins instead of stopping.",
 			"Keys 1-9 and 0 buy fish.",
 			"Pearls: once a tank has earned $1B, move to a new tank (O) for pearls, and spend them on perks that last forever. A named small fish can come along.",
 			"New upgrades: Coral reef (+10% coins per level, keeps going) and Pearl diver (more pearls when you move).",
@@ -48,23 +48,23 @@ const ENTRIES := [
 	{
 		"version": "0.4.3",
 		"notes": [
-			"Happiness overload takes much longer now (about 20 seconds of patting a happy Dawa), with hearts above it that fill up as you go. After a minute of super happy, it rests for 5 minutes.",
+			"Happiness overload takes much longer now (about 20 seconds of patting a happy Axolotl), with hearts above it that fill up as you go. After a minute of super happy, it rests for 5 minutes.",
 			"And it's a much bigger party: a flash, a ring of light, fireworks, rainbow confetti over the whole tank, and a sparkly rainbow trail while it's super happy.",
-			"Patting reaches a Dawa even when another fish swims in front of it.",
+			"Patting reaches an Axolotl even when another fish swims in front of it.",
 		],
 	},
 	{
 		"version": "0.4.2",
 		"notes": [
-			"Fixed: patting a fully happy Dawa into a happiness overload now works.",
+			"Fixed: patting a fully happy Axolotl into a happiness overload now works.",
 			"Algae eaters are smarter: they head for the thickest grime nearby, graze with their mouth so they reach the edges of the glass too, and several of them spread out over different patches.",
 		],
 	},
 	{
 		"version": "0.4.1",
 		"notes": [
-			"A lonely Dawa droops: its head curves down, more the lonelier it gets. A pat perks it up.",
-			"Happiness overload: keep patting a fully happy Dawa and it bursts with joy. Super happy Dawas drop coins twice as often for a minute.",
+			"A lonely Axolotl droops, more the lonelier it gets. A pat perks it up.",
+			"Happiness overload: keep patting a fully happy Axolotl and it bursts with joy. Super happy Axolotls drop coins twice as often for a minute.",
 			"Algae eaters graze properly: they crawl along a patch of grime eating it, instead of swimming past it and starving. With dirt turned off they never go hungry.",
 		],
 	},
@@ -72,7 +72,7 @@ const ENTRIES := [
 		"version": "0.4.0",
 		"notes": [
 			"Food! Each fish eats only its own: flakes are free, pellets, shrimp and plankton come from the shop. The auto-feeder uses your stock, even while you're away.",
-			"The Dawa doesn't eat anymore: pat it (move the mouse back and forth over it) when it's lonely.",
+			"The Axolotl doesn't eat anymore: pat it (move the mouse back and forth over it) when it's lonely.",
 			"Treats: Gourmet (double XP) and Golden flakes (x1.5 coins). New upgrade: Food hopper stores more food.",
 			"New fish: the Jellyfish, after the Shark. It pulses up and drifts down instead of swimming.",
 			"Algae eaters are fish now (key 8): they eat only grime, grazing it off the glass. Your old ones moved in.",

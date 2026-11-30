@@ -46,29 +46,29 @@ const SPECIES := [
 	},
 	{
 		# Doesn't eat at all: it wants pats (stroke it with the mouse).
-		"name": "Dawa", "icon": "())==D", "cost": 75, "value": 5, "interval": 7.0, "speed": 3.5,
+		"name": "Axolotl", "icon": "~={o.o}", "cost": 75, "value": 5, "interval": 7.0, "speed": 3.5,
 		"food": "pat",
-		"color": Color("ffb347"), "accent": Color("ff6b4a"),
+		"color": Color("ffb3c7"), "accent": Color("ff6f9c"),
 		"frames": [
-			["())==D"],
-			["{))==D"],
+			["~=={o.o}"],
+			["-=={o.o}"],
 		],
 		"left": [
-			["C==(()"],
-			["C==((}"],
+			["{o.o}==~"],
+			["{o.o}==-"],
 		],
-		"mask": ["a  aa"],
-		# A lonely Dawa droops: its head curves down, more the lonelier it is.
+		"mask": ["a  ae ea"],
+		# Droops when lonely: its tail goes limp, then it gets teary.
 		"moods": {
 			"sad": {
-				"frames": [["())=-.", "     D"], ["{))=-.", "     D"]],
-				"left": [[".-=(()", "C"], [".-=((}", "C"]],
-				"mask": ["a  aa"],
+				"frames": [["~__{-.-}"], ["-__{-.-}"]],
+				"left": [["{-.-}__~"], ["{-.-}__-"]],
+				"mask": ["a  ae ea"],
 			},
 			"sadder": {
-				"frames": [["())-.", "    \\", "     D"], ["{))-.", "    \\", "     D"]],
-				"left": [[" .-(()", " /", "C"], [" .-((}", " /", "C"]],
-				"mask": ["a  a"],
+				"frames": [[".__{;_;}"], [",__{;_;}"]],
+				"left": [["{;_;}__."], ["{;_;}__,"]],
+				"mask": ["a  ae ea"],
 			},
 		},
 	},
@@ -325,10 +325,52 @@ const SPECIES := [
 			"   ddddll",
 		],
 	},
+	# Secret (see SECRET_FISH): wants pats like the Axolotl, but earns like a
+	# mid-game fish. Bridges the early fish and the Betta.
+	{
+		"name": "\u0044\u0061\u0077\u0061", "icon": "())==D", "cost": 12000, "value": 110, "interval": 8.0, "speed": 3.2, "growth": 1.18,
+		"food": "pat", "secret": true,
+		"color": Color("ffb347"), "accent": Color("ff6b4a"),
+		"frames": [
+			["())==D"],
+			["{))==D"],
+		],
+		"left": [
+			["C==(()"],
+			["C==((}"],
+		],
+		"mask": ["a  aa"],
+		# Droops when lonely: its head curves down, more the lonelier it is.
+		"moods": {
+			"sad": {
+				"frames": [["())=-.", "     D"], ["{))=-.", "     D"]],
+				"left": [[".-=(()", "C"], [".-=((}", "C"]],
+				"mask": ["a  aa"],
+			},
+			"sadder": {
+				"frames": [["())-.", "    \\", "     D"], ["{))-.", "    \\", "     D"]],
+				"left": [[" .-(()", " /", "C"], [" .-((}", " /", "C"]],
+				"mask": ["a  a"],
+			},
+		},
+	},
 ]
 
+
+# A secret fish: it's only in the shop after typing a code in the tank.
+const SECRET_FISH := 13
+const SECRET_HASH := "51743219f6166b8907749f25a42771c0320f05d4b357fe46a9950aa9c20809ed"   # sha256 of the code
+
+
+# True when the end of what the player typed is the secret code.
+static func typed_secret(typed: String) -> bool:
+	for n in range(4, typed.length() + 1):
+		if typed.right(n).sha256_text() == SECRET_HASH:
+			return true
+	return false
+
 # Food you drop in the water. Every fish eats only its own kind (the
-# species' "food"); the others aren't dropped: "pat" (the Dawa), "algae"
+# species' "food"); the others aren't dropped: "pat" (the Axolotl), "algae"
 # (the algae eater grazes grime) and "guppies" (the shark hunts).
 # price is per piece, before it scales with your coin multiplier, and is
 # about a fifth of what the fish earns between two meals.
@@ -342,11 +384,11 @@ const FOODS := {
 const PAID_FOODS := ["pellets", "shrimp", "plankton", "krill"]
 const FOOD_CAP := [100, 250, 500, 1000]   # pieces of each food you can store, by Food hopper level
 const MEAL_SECONDS := 60.0                # a fed fish eats about this often
-# Patting the Dawa: stroke this many cells over it for one pat.
+# Patting the Axolotl: stroke this many cells over it for one pat.
 const PAT_STROKE := 2.5
 const PAT_VALUE := 0.15                   # happiness per pat (a meal is 0.5)
 const PATS_PER_XP := 3
-# Happiness overload: keep patting a fully happy Dawa and it bursts with joy.
+# Happiness overload: keep patting a fully happy Axolotl and it bursts with joy.
 const OVERLOAD_PATS := 120                # extra pats in a row, when already full (~20 s of stroking)
 const SUPER_TIME := 60.0                  # super happy: coins twice as often
 const SUPER_COOLDOWN := 300.0             # after super happy ends, before it can overload again
@@ -485,7 +527,7 @@ const BOTTLE_NOTES := [
 	"\"Day 41. Still no pearls. Send krill.\"",
 	"\"Guppies are just tiny sharks that gave up.\"",
 	"\"If you can read this, the glass is clean enough.\"",
-	"\"Pat the Dawa. Trust me.\"",
+	"\"Pat the Axolotl. Trust me.\"",
 	"\"The Anglerfish says hi. It says hi to everyone.\"",
 	"\"Lost: one snail. Answers to _@'\"",
 	"\"Nothing in here but this note. And some food.\"",
@@ -515,8 +557,11 @@ const CHAIN := [0, 1, 2, 3, 8, 4, 9, 7, 5, 10, 11, 12]
 # position in it).
 const OLD_CHAIN := [0, 1, 2, 3, 4, 5, 7]
 const CHAIN_VERSION := 2
-# The order of the fish buttons in the shop (and keys 1-9, 0).
-const SHOP_ORDER := [0, 1, 2, 3, 8, 4, 9, 7, 5, 6, 10, 11, 12]
+# The order of the fish buttons in the shop. The secret fish sits between
+# the early fish and the mid-game ones (hidden until unlocked).
+const SHOP_ORDER := [0, 1, 2, 3, 13, 8, 4, 9, 7, 5, 6, 10, 11, 12]
+# Keys 1-9, 0 buy these.
+const KEY_ORDER := [0, 1, 2, 3, 8, 4, 9, 7, 5, 6]
 
 
 # Moves to a new tank it takes before this fish is sold at all.

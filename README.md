@@ -45,7 +45,7 @@ Feed your fish, collect their coins, grow a tank full of rare fish, and let it k
 
 - **An idle game that lasts.** The first fish come in minutes; later ones take hours, then days. Move to a new tank for pearls and buy perks that last forever.
 - **Visitors.** A golden fish, a sea turtle, a message in a bottle or even a whale swims by now and then. Click it in time for a gift.
-- **Pets, not just numbers.** Name your fish, pat the Dawa until it bursts with joy, and keep the glass clean (with real sponge physics), or fish get sick.
+- **Pets, not just numbers.** Name your fish, pat the Axolotl until it bursts with joy, and keep the glass clean (with real sponge physics), or fish get sick.
 - **Light in the water.** Slow light rays and a shimmering sand floor, plus an optional retro monitor look.
 - **No hassle.** Auto-saves with rolling backups, one-click updates that always ask first, and a per-user installer with no admin prompt.
 

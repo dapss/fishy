@@ -23,6 +23,7 @@ const DEFAULTS := {
 	"visitors": true,        # rare passers-by to click for a gift
 	"daynight": "clock",     # clock | day | night
 	"seasons": "north",      # north | south | off
+	"secret": false,         # the secret fish is in the shop
 	"seen_version": "",      # last version whose "what's new" was shown
 	"win_x": -1,             # -1 = let the OS place the window
 	"win_y": -1,

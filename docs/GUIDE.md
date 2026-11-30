@@ -25,7 +25,7 @@ Spend coins in the shop on new fish and upgrades. The shop has tabs for Fish, Fo
 
 Keep the glass clean (see [Dirty Tanks](#dirty-tanks)).
 
-Your tank keeps earning while the game is closed, up to 12 hours per session. Without a snail, 15% of offline coins are collected before they disappear; owning at least one snail raises that to 85%. Nobody pats a Dawa while you're away, so it gets lonely but keeps making half its coins. Sharks eat what the Guppy hatchery hatches.
+Your tank keeps earning while the game is closed, up to 12 hours per session. Without a snail, 15% of offline coins are collected before they disappear; owning at least one snail raises that to 85%. Nobody pats an Axolotl while you're away, so it gets lonely but keeps making half its coins. Sharks eat what the Guppy hatchery hatches.
 
 fishy is paced as an idle game: the first fish come within minutes, but the later ones take hours and then days to save up for, and each extra fish of a kind costs more than the last (15% more for the cheap ones, up to 27% more for sharks).
 
@@ -35,7 +35,7 @@ fishy is paced as an idle game: the first fish come within minutes, but the late
 | Species | Sprite | Cost | Base coin | Interval |
 |---|---|---:|---:|---:|
 | Guppy | `><'>` | $10 | $1 | 5s |
-| Dawa | `())==D` | $75 | $5 | 7s |
+| Axolotl | `~=={o.o}` | $75 | $5 | 7s |
 | Classic | `><((((o>` | $400 | $22 | 8s |
 | Angel | `><(::o>` | $3,000 | $90 | 9s |
 | Betta | `{{(~~~o>` | $50,000 | $300 | 10s |
@@ -77,8 +77,8 @@ Prices grow with your coin multiplier (Minerals, Seaweed, Castle), so food stays
 - A click drops whatever the hungriest fish nearby eats. The food bar next to the info line (or `Q`) picks a food yourself.
 - The auto-feeder drops each hungry fish's own food from your stock, also while the game is closed. When a food runs out, those fish go hungry and stop making coins (they don't die).
 - You can store 100 of each food; the **Food hopper** upgrade raises that to 250, 500 and 1,000.
-- The **Dawa** doesn't eat. When it's lonely (`...`), move the mouse back and forth over it to pat it: pats cheer it up and teach it like meals do. A lonely Dawa droops, its head curving down, and a neglected one sulks (`:(`) and stops making coins.
-- **Happiness overload.** Keep patting a Dawa that's already fully happy: five hearts above it fill up over about 20 seconds of steady stroking (stop for 3 seconds and they empty). When they're full it bursts: a white flash, a ring of light, a shower of sparks, three fireworks and rainbow confetti over the whole tank. Then it's **super happy** for a minute: rainbow colors, a sparkly trail, little hops and hearts, and coins twice as often. After that it's back to normal, and it can't overload again for 5 minutes.
+- The **Axolotl** doesn't eat. When it's lonely (`...`), move the mouse back and forth over it to pat it: pats cheer it up and teach it like meals do. A lonely Axolotl droops, its tail going limp, and a neglected one sulks (`:(`) and stops making coins.
+- **Happiness overload.** Keep patting an Axolotl that's already fully happy: five hearts above it fill up over about 20 seconds of steady stroking (stop for 3 seconds and they empty). When they're full it bursts: a white flash, a ring of light, a shower of sparks, three fireworks and rainbow confetti over the whole tank. Then it's **super happy** for a minute: rainbow colors, a sparkly trail, little hops and hearts, and coins twice as often. After that it's back to normal, and it can't overload again for 5 minutes.
 - **Algae eaters** eat only grime, **sharks** only guppies.
 - **Treats**, priced at two minutes of your income: Gourmet treat (double XP for 10 minutes) and Golden flakes (coins x1.5 for 5 minutes).
 
@@ -124,7 +124,7 @@ Pearls buy perks that last in every tank from then on:
 | Pantry | 4 | Keep your food stock when you move |
 | Keen eye | 4, 8, 16 | Rare colors are twice as likely per level |
 
-You keep pearls, perks, stats and settings, plus one named fish (more with Old friends). Only small fish fit in the move: a named Guppy, Dawa, Classic or Angel, with its level. Everything else starts over: coins, the other fish, upgrades, food and grime. Your save is backed up before every move.
+You keep pearls, perks, stats and settings, plus one named fish (more with Old friends). Only small fish fit in the move: a named Guppy, Axolotl, Classic or Angel, with its level. Everything else starts over: coins, the other fish, upgrades, food and grime. Your save is backed up before every move.
 
 ## Fishdex and Rare Colors
 
@@ -211,7 +211,7 @@ Looks:
 | Drop food | Left-click water |
 | Collect coins | Click or drag over `$` |
 | Open fish card (name, stats, sell, cure, revive, flush) | Right-click or double-click a fish |
-| Pat the Dawa | Move the mouse back and forth over it |
+| Pat the Axolotl | Move the mouse back and forth over it |
 | Scrub the glass (clean mode) | Hold left and drag |
 | Rinse the sponge (clean mode) | Right-click |
 | Buy as many as you can afford | `Shift` + click any shop button |

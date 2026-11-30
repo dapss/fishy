@@ -38,7 +38,10 @@ const DRAG_FPS := 60
 const SNAP_PX := 24
 const UNDO_SECONDS := 8.0
 # First-time tips, checked in this order; each is shown once per save.
-const TIP_ORDER := ["coin", "food", "buy", "snail", "name", "settings", "dirt", "shark", "dawa"]
+var _typed := ""   # the last few keys typed, for the secret code
+var _list_key_ms := -100000   # when L last opened the fish list
+
+const TIP_ORDER := ["coin", "food", "buy", "snail", "name", "settings", "dirt", "shark", "axolotl"]
 const MAX_MEDICINE := 99
 
 var money := Data.START_MONEY
@@ -278,6 +281,16 @@ func _input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	if event.unicode > 32 and event.unicode < 127 and not event.ctrl_pressed:
+		_typed = (_typed + char(event.unicode).to_lower()).right(24)
+		if Data.typed_secret(_typed):
+			_typed = ""
+			# The code's "l" opened the fish list a moment ago: close it again.
+			if fish_list.visible and Time.get_ticks_msec() - _list_key_ms < 5000:
+				fish_list.hide()
+			_unlock_secret()
+			get_viewport().set_input_as_handled()
+			return
 	var k: int = event.keycode
 	var handled := true
 	if k == KEY_ESCAPE:
@@ -309,10 +322,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_undo_sell()
 	elif k == KEY_S and compact:
 		_toggle_shop()
-	elif k >= KEY_1 and k <= KEY_9 and k - KEY_1 < Data.SHOP_ORDER.size():
-		_buy_fish(Data.SHOP_ORDER[k - KEY_1])
-	elif k == KEY_0 and Data.SHOP_ORDER.size() >= 10:
-		_buy_fish(Data.SHOP_ORDER[9])
+	elif k >= KEY_1 and k <= KEY_9 and k - KEY_1 < Data.KEY_ORDER.size():
+		_buy_fish(Data.KEY_ORDER[k - KEY_1])
+	elif k == KEY_0 and Data.KEY_ORDER.size() >= 10:
+		_buy_fish(Data.KEY_ORDER[9])
 	elif k == KEY_F:
 		_feed_key()
 	elif k == KEY_W:
@@ -326,6 +339,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_mute()
 	elif k == KEY_L:
 		_toggle_fish_list()
+		_list_key_ms = Time.get_ticks_msec() if fish_list.visible else -100000
 	elif k == KEY_D:
 		_toggle_fishdex()
 	elif k == KEY_O:
@@ -523,7 +537,35 @@ func dex_count() -> int:
 
 
 func dex_total() -> int:
-	return Data.SPECIES.size() * Data.VARIANT_ORDER.size()
+	var n := 0
+	for i in Data.SPECIES.size():
+		if _species_known(i):
+			n += 1
+	return n * Data.VARIANT_ORDER.size()
+
+
+# A secret fish counts (shop, Fishdex) once unlocked or once you have one.
+func _species_known(i: int) -> bool:
+	return not Data.SPECIES[i].get("secret", false) or settings.values.secret or dex.has(str(i))
+
+
+func _key_text(i: int) -> String:
+	var k := Data.KEY_ORDER.find(i)
+	return "" if k < 0 else "  (key %d)" % ((k + 1) % 10)
+
+
+func _unlock_secret() -> void:
+	# The code's "l" opened the fish list a moment ago: close it again.
+	if fish_list.visible and Time.get_ticks_msec() - _list_key_ms < 5000:
+		fish_list.hide()
+	var sp: Dictionary = Data.SPECIES[Data.SECRET_FISH]
+	if settings.values.secret:
+		_say("The %s is already in your shop." % sp.name)
+		return
+	_set_setting("secret", true)
+	_say("Psst. A secret fish is in the shop now: the %s %s" % [sp.name, sp.icon])
+	tank.sparkle_at(Vector2(tank.cols * 0.5, tank.rows * 0.5), sp.color)
+	_set_shop_tab("fish")
 
 
 # Records a find. True if it's new (and then the coin bonus goes up).
@@ -549,6 +591,8 @@ func _toggle_fishdex() -> void:
 func _refresh_fishdex() -> void:
 	var rows := []
 	for i in Data.SHOP_ORDER:
+		if not _species_known(i):
+			continue
 		var sp: Dictionary = Data.SPECIES[i]
 		var found: Array = dex.get(str(i), [])
 		var slots := []
@@ -598,7 +642,9 @@ func _buy_fish(i: int) -> void:
 		return
 	var pos := Data.CHAIN.find(i)
 	var chain := pos >= 0
-	if (chain and pos > unlocked) or (not chain and not settings.values.dirt):
+	if (chain and pos > unlocked) or not _species_known(i):
+		return
+	if Data.SPECIES[i].get("cleaner", false) and not settings.values.dirt:
 		return
 	if moves < Data.needs_moves(i):
 		_say("The %s only comes to tanks you've moved to %d times (O)." % [Data.SPECIES[i].name, Data.needs_moves(i)])
@@ -805,8 +851,8 @@ func _refresh_pearls() -> void:
 		"move_text": move_text,
 		"can_move": gain > 0,
 		"move_button": "Move to a new tank  (+%d pearls)" % gain if gain > 0 else "Not enough earned yet",
-		"keep_text": "Bring along (%d of %d): named Guppies, Dawas, Classics and Angels can come.",
-		"keep_text_none": "Name a Guppy, Dawa, Classic or Angel (right-click it) to bring it along.",
+		"keep_text": "Bring along (%d of %d): named Guppies, Axolotls, Classics and Angels can come.",
+		"keep_text_none": "Name a Guppy, Axolotl, Classic or Angel (right-click it) to bring it along.",
 		"candidates": cands,
 		"max_keep": 1 + int(perks.friends),
 	})
@@ -1749,6 +1795,7 @@ func _check_tips() -> void:
 		if text != "":
 			tips_seen[id] = true
 			tip_label.text = text
+			tip_label.custom_minimum_size.x = min(520.0, size.x - (36.0 if compact else 80.0))
 			tip_box.visible = true
 			_tip_time = 10.0
 			return
@@ -1765,10 +1812,10 @@ func _tip_text(id: String) -> String:
 			for f in tank.fishes:
 				if f.hunger > 0.7 and not f.dead and tank.drop_food_of(f) != "":
 					return "A fish is hungry ( ? ). Click the water to drop food *  (or press F)."
-		"dawa":
+		"axolotl":
 			for f in tank.fishes:
 				if f.hunger > 0.7 and not f.dead and Data.food_of(f.species) == "pat":
-					return "Your Dawa is lonely ( ... ). It doesn't eat: move the mouse back and forth over it to pat it."
+					return "Your Axolotl is lonely ( ... ). It doesn't eat: move the mouse back and forth over it to pat it."
 		"shark":
 			for f in tank.fishes:
 				if f.hunger > 0.7 and not f.dead and tank.is_hunter(f):
@@ -2399,7 +2446,7 @@ func _refresh_shop(rate: float) -> void:
 		var cost := fish_cost(i)
 		var pos := Data.CHAIN.find(i)
 		if pos < 0:
-			b.visible = settings.values.dirt
+			b.visible = _species_known(i) and (settings.values.dirt or not sp.get("cleaner", false))
 		var need := Data.needs_moves(i)
 		if need > 0:
 			# Prestige fish: hidden until you've moved once; the next locked one
@@ -2422,8 +2469,8 @@ func _refresh_shop(rate: float) -> void:
 		else:
 			b.text = "%s $%s" % [sp.icon, Data.fmt(cost)] if compact else "%s  %s  $%s" % [sp.icon, sp.name, Data.fmt(cost)]
 			var coin: float = max(1.0, round(float(sp.value) * coin_mult()))
-			b.tooltip_text = "%s  (key %d)\nIncome  +$%s/s   (a $%s coin every %ss)%s\nYou own %d.%s" % [
-				sp.name, (j + 1) % 10, _fmt_rate(coin / float(sp.interval)), Data.fmt(coin), str(sp.interval),
+			b.tooltip_text = "%s%s\nIncome  +$%s/s   (a $%s coin every %ss)%s\nYou own %d.%s" % [
+				sp.name, _key_text(i), _fmt_rate(coin / float(sp.interval)), Data.fmt(coin), str(sp.interval),
 				_species_note(i, "\n"), owned(i), "\nThe tank is full." if full else ""]
 			b.disabled = money < cost or full
 		_mark_affordable(b)
@@ -2675,7 +2722,7 @@ func _load_game(skip_offline := false) -> bool:
 	var tips = d.get("tips", null)
 	if typeof(tips) == TYPE_ARRAY:
 		for t in tips:
-			tips_seen[String(t)] = true
+			tips_seen["axolotl" if String(t) == "\u0064\u0061\u0077\u0061" else String(t)] = true   # renamed tip
 	elif lifetime > 1000.0:
 		# An older save from someone who clearly knows the basics already.
 		for t in ["coin", "food", "buy", "snail"]:

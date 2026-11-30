@@ -61,7 +61,7 @@ const GRAZE_RADIUS := Vector2(2.2, 1.5)
 const GRAZE_POWER := 0.5
 const GRAZE_FOOD := 0.06
 const GRAZE_DONE := 0.08          # grime thinner than this isn't worth staying for
-const FULL_ENOUGH := 0.05         # a Dawa this close to fully happy counts as full
+const FULL_ENOUGH := 0.05         # an Axolotl this close to fully happy counts as full
 const GRIME := [".", ".,", ":;", ";%", "%&", "#&%", "#@&"]
 # Sponge physics. Speeds are in cells per second.
 const SPONGE_POWER := 0.75        # share of the grime one slow pass takes
@@ -95,7 +95,7 @@ class Fish extends RefCounted:
 	var revive_left := 0.0    # seconds left to revive (counts only while running)
 	var skeleton := false     # too late to revive; can only be flushed
 	var weak := 0.0           # just revived: no coins for a while
-	var pat_dist := 0.0       # Dawa: how far the mouse has stroked it since the last pat
+	var pat_dist := 0.0       # Axolotl: how far the mouse has stroked it since the last pat
 	var pats := 0
 	var overload := 0         # pats in a row while already fully happy
 	var last_pat := -99.0
@@ -131,7 +131,7 @@ var rockets: Array = []   # super happy fireworks on their way up: {pos, vel, fu
 var confetti_time := 0.0  # super happy: confetti rains down over the tank while > 0
 var _confetti_acc := 0.0
 var flashes: Array = []   # {pos (cells), life}
-var _mood_sprites := {}   # species -> mood -> sprite (the droopy Dawa)
+var _mood_sprites := {}   # species -> mood -> sprite (the droopy Axolotl)
 var coins: Array = []     # {pos, value, landed, life}
 var bubbles: Array = []   # {pos, speed, seed}
 var popups: Array = []    # {text, pos, life, color}
@@ -222,12 +222,7 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	for i in Data.SPECIES.size():
-		_sprites[i] = _build_sprite(Data.SPECIES[i])
-		var moods: Dictionary = Data.SPECIES[i].get("moods", {})
-		if not moods.is_empty():
-			_mood_sprites[i] = {}
-			for m in moods:
-				_mood_sprites[i][m] = _build_sprite(moods[m])
+		_build_species(i)
 	for k in Data.VISITORS:
 		_visitor_sprites[k] = _build_sprite(Data.VISITORS[k])
 	for i in 18:
@@ -621,7 +616,7 @@ func sparkle_at(p: Vector2, col: Color) -> void:
 	sfx.emit("sparkle", 1.0)
 
 
-# Holiday decorations on the sand, and the Dawa's party hat.
+# Holiday decorations on the sand, and the Axolotl's party hat.
 func _draw_holiday() -> void:
 	var x := floorf(cols * 0.3)
 	match holiday:
@@ -673,6 +668,16 @@ func _random_spot(f: Fish) -> Vector2:
 
 # Trims trailing spaces from every frame, then pads all frames and the mask
 # to one shared width so mirroring keeps everything lined up.
+func _build_species(i: int) -> void:
+	_sprites[i] = _build_sprite(Data.SPECIES[i])
+	_mood_sprites.erase(i)
+	var moods: Dictionary = Data.SPECIES[i].get("moods", {})
+	if not moods.is_empty():
+		_mood_sprites[i] = {}
+		for m in moods:
+			_mood_sprites[i][m] = _build_sprite(moods[m])
+
+
 static func _build_sprite(sp: Dictionary) -> Dictionary:
 	var frames: Array = []
 	var w := 0
@@ -1207,13 +1212,13 @@ func _drift(f: Fish, dir: Vector2, spd: float, dt: float) -> void:
 		f.facing = 1 if dir.x > 0 else -1
 
 
-# Seconds between coins; a super happy Dawa drops them twice as often.
+# Seconds between coins; a super happy Axolotl drops them twice as often.
 static func coin_interval(f) -> float:
 	var i := float(Data.SPECIES[f.species].interval)
 	return i * 0.5 if f.super_time > 0.0 else i
 
 
-# "" (fine), "sad" or "sadder": how much a lonely Dawa droops.
+# "" (fine), "sad" or "sadder": how much a lonely Axolotl droops.
 static func mood(f) -> String:
 	if f.dead or Data.food_of(f.species) != "pat" or f.super_time > 0.0:
 		return ""
@@ -1365,7 +1370,7 @@ func _eat(f: Fish) -> void:
 	_gain_xp(f)
 
 
-# The Dawa doesn't eat: a pat cheers it up, and every few pats teach it.
+# The Axolotl doesn't eat: a pat cheers it up, and every few pats teach it.
 func pat(f: Fish) -> void:
 	# Happiness drains a little every frame, so "full" means nearly full.
 	var was_full := f.hunger < FULL_ENOUGH
@@ -1928,9 +1933,9 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
-# Moving the mouse back and forth over a Dawa pats it.
+# Moving the mouse back and forth over an Axolotl pats it.
 func _stroke(rel: Vector2) -> void:
-	# The Dawa under the mouse, even if another fish swims in front of it.
+	# The Axolotl under the mouse, even if another fish swims in front of it.
 	var f: Fish = null
 	for i in range(fishes.size() - 1, -1, -1):
 		var c: Fish = fishes[i]
@@ -2432,7 +2437,7 @@ func _draw_fish(f: Fish) -> void:
 				hc = hc.lerp(Color("ffffff"), fill * 0.5 * pulse)
 			_put(mx + i, f.pos.y - 1 + bob, "\u2665", hc)
 	elif lonely and f.hunger > 0.7 and not f.sick:
-		# A lonely Dawa sulks: ... then :( when it stops making coins.
+		# A lonely Axolotl sulks: ... then :( when it stops making coins.
 		var mark := ":(" if f.hunger >= 1.0 else "..."
 		var mx := clampf(head_x - (mark.length() - 1 if f.facing > 0 else 0), 1.0, cols - 1.0 - mark.length())
 		_put(mx, f.pos.y - 1 + bob, mark, Color("ff8fc8") if f.hunger < 1.0 else Color("ff5c5c"))

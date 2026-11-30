@@ -25,7 +25,7 @@ HOW TO PLAY
   - Buy more fish and upgrades in the shop. A snail collects coins for you.
   - Right-click (or double-click) a fish to name it or sell it.
   - Each fish eats only its own food: flakes are free, pellets, shrimp
-    plankton and krill come from the shop. The Dawa doesn't eat: pat it
+    plankton and krill come from the shop. The Axolotl doesn't eat: pat it
     by moving the mouse back and forth over it.
   - The shop has tabs: Fish, Food, Upgrades, Pearls (Tab switches).
   - Once a tank has earned $1B, press O to move to a new tank for
