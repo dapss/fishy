@@ -44,7 +44,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "..\build\fishy.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\README.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme skipifsourcedoesntexist
+Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
 [Icons]
 Name: "{autoprograms}\fishy"; Filename: "{app}\fishy.exe"

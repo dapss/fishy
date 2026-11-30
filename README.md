@@ -282,23 +282,28 @@ fishy/
 ├── main.tscn                 # Root scene entry point
 ├── icon.svg                  # App and tray icon
 ├── installer/
-│   └── fishy.iss             # Inno Setup script (per-user installer)
+│   ├── fishy.iss             # Inno Setup script (per-user installer)
+│   └── README.txt            # Readme shipped with the installer and the zip
 └── scripts/
-    ├── main.gd               # Game loop, HUD, shop, window/widget modes, tray, saves & backups
+    ├── main.gd               # Game loop, HUD, shop, pearls, window/widget modes, tray, saves & backups
     ├── tank.gd               # Character-grid ASCII simulation and renderer
-    ├── data.gd               # Species sprites, color masks, upgrades, tuning, formatting helpers
+    ├── data.gd               # Species sprites, color masks, upgrades, perks, tuning, formatting helpers
     ├── dirt.gd               # Grime grid: algae growth, sponge wiping, save format
     ├── changelog.gd          # Release notes for the "What's new" card
     ├── audio.gd              # Procedurally synthesized sound effects
     ├── settings.gd           # Preference defaults and config file persistence
-    ├── settings_panel.gd     # Settings overlay UI
-    ├── fish_card.gd          # Fish naming, stats, sell / cure / revive / flush modal
-    ├── fish_list.gd          # Fish roster overlay
-    ├── help_card.gd          # In-game help and shortcut card
-    ├── info_card.gd          # Offline earnings and lifetime stats modal
     ├── updater.gd            # GitHub release check, download, and exe swap
-    ├── update_card.gd        # "New version" prompt with progress
-    └── resize_grip.gd        # Corner resize handle for borderless mode
+    ├── water.gdshader        # Water light: rays, depth gradient, sand shimmer
+    ├── retro.gdshader        # Retro screen: scanlines, glow, dark corners
+    └── ui/                   # Cards and panels shown over the tank
+        ├── settings_panel.gd # Settings overlay
+        ├── fish_card.gd      # Fish naming, stats, sell / cure / revive / flush
+        ├── fish_list.gd      # Fish roster
+        ├── pearl_card.gd     # Pearl perks and moving to a new tank
+        ├── help_card.gd      # In-game help and shortcuts
+        ├── info_card.gd      # Offline earnings and lifetime stats
+        ├── update_card.gd    # "New version" prompt with progress
+        └── resize_grip.gd    # Corner resize handle for borderless mode
 ```
 
 </details>
