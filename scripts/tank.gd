@@ -183,6 +183,7 @@ const WATER_MARK := Color(1.0 / 255.0, 2.0 / 255.0, 3.0 / 255.0)
 const SAND_MARK := Color(3.0 / 255.0, 2.0 / 255.0, 1.0 / 255.0)
 var water_fx := false
 var retro_fx := false
+var retro_strong := false         # the stronger retro look (fringing, grain, afterglow...)
 
 # Day and night, from the computer's clock (or always one, in settings).
 var daynight := "clock"           # clock | day | night
@@ -209,6 +210,10 @@ var _season_acc := 0.0
 var _confetti_done := false       # New Year confetti, once per launch
 var _water_mat: ShaderMaterial
 var _retro: ColorRect
+# Retro afterglow: a copy of the last frame, so bright things fade out slowly.
+var _history: SubViewport
+var _history_rect: TextureRect
+const AFTERGLOW_HALF := 0.07      # seconds for a trail to fade to half
 
 var hovered: Fish = null
 var mouse_cell := Vector2(-100, -100)
@@ -244,6 +249,14 @@ func _ready() -> void:
 	(_retro.material as ShaderMaterial).shader = load("res://scripts/retro.gdshader")
 	_retro.visible = false
 	add_child(_retro)
+	_history = SubViewport.new()
+	_history.transparent_bg = false
+	_history.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_history_rect = TextureRect.new()
+	_history_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_history_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_history.add_child(_history_rect)
+	add_child(_history)
 	_recalc_grid()
 	resized.connect(_recalc_grid)
 
@@ -292,9 +305,10 @@ func _recalc_grid() -> void:
 		snails[i].target = null
 
 
-func set_effects(water: bool, retro: bool) -> void:
+func set_effects(water: bool, retro: bool, strong := false) -> void:
 	water_fx = water
 	retro_fx = retro
+	retro_strong = strong
 	material = _water_mat if water else null
 	_fit_effects()
 
@@ -321,7 +335,20 @@ func _fit_effects() -> void:
 	if retro_fx:
 		_retro.position = origin
 		_retro.size = Vector2(cols, rows) * cell
-		(_retro.material as ShaderMaterial).set_shader_parameter("line_px", maxf(2.0, roundf(cell.y / 6.0)))
+		var rm := _retro.material as ShaderMaterial
+		rm.set_shader_parameter("line_px", maxf(2.0, roundf(cell.y / 6.0)))
+		rm.set_shader_parameter("rect_px", _retro.size)
+		rm.set_shader_parameter("bezel", _rgb(C_BG))
+		rm.set_shader_parameter("strong", 1.0 if retro_strong else 0.0)
+		# Small characters (tiny windows): ease off the per-pixel effects.
+		rm.set_shader_parameter("fine", clampf((cell.y - 9.0) / 9.0, 0.25, 1.0))
+		# The window's last frame, copied before this one is drawn.
+		var vp := get_viewport()
+		_history_rect.texture = vp.get_texture()
+		_history.size = Vector2i(vp.get_visible_rect().size)
+		_history_rect.size = Vector2(_history.size)
+		rm.set_shader_parameter("prev_tex", _history.get_texture())
+	_history.render_target_update_mode = SubViewport.UPDATE_ALWAYS if retro_fx and retro_strong else SubViewport.UPDATE_DISABLED
 
 
 func _rgb(c: Color) -> Vector3:
@@ -994,6 +1021,11 @@ func food_for_click(p: Vector2) -> String:
 
 func _process(dt: float) -> void:
 	time += dt
+	if retro_fx and retro_strong:
+		var vs := Vector2i(get_viewport().get_visible_rect().size)
+		if _history.size != vs:
+			_fit_effects()
+		(_retro.material as ShaderMaterial).set_shader_parameter("decay", pow(0.5, dt / AFTERGLOW_HALF))
 	_update_fish(dt)
 	_update_food(dt)
 	_update_coins(dt)

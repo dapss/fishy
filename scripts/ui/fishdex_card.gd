@@ -103,15 +103,15 @@ func update(state: Dictionary) -> void:
 		var name_l: Label = row.get_child(1)
 		icon.visible = not compact
 		icon.text = String(e.icon) if e.known else "???"
-		icon.add_theme_color_override("font_color", e.color if e.known else Color("5a6878"))
+		icon.add_theme_color_override("font_color", e.color if e.known else Color("8aa8bf"))
 		name_l.text = String(e.name) if e.known else "?"
-		name_l.add_theme_color_override("font_color", Color("dfe6f0") if e.known else Color("5a6878"))
+		name_l.add_theme_color_override("font_color", Color("dfe6f0") if e.known else Color("8aa8bf"))
 		var dots: HBoxContainer = row.get_child(2)
 		for k in dots.get_child_count():
 			var d: Label = dots.get_child(k)
 			var s: Dictionary = e.slots[k]
 			d.text = DOT if s.found else NOT_YET
-			d.add_theme_color_override("font_color", s.color if s.found else Color("4a5868"))
+			d.add_theme_color_override("font_color", s.color if s.found else Color("6a7f94"))
 			d.tooltip_text = s.tip
 	var parts := []
 	for v in state.visitors:

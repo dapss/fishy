@@ -50,7 +50,7 @@ func _ready() -> void:
 
 	var hint := Label.new()
 	hint.text = "Click a fish to name or sell it."
-	hint.add_theme_color_override("font_color", Color("4f7a96"))
+	hint.add_theme_color_override("font_color", Color("7a98b0"))
 	vb.add_child(hint)
 	var close := Button.new()
 	close.text = "Close"

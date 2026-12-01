@@ -22,6 +22,7 @@ const WIDGET_NAMES := ["Tiny", "Small", "Normal"]
 const SCALES := [0.8, 1.0, 1.25, 1.5]
 const SCALE_NAMES := ["80%", "100%", "125%", "150%"]
 const DAYNIGHT := ["clock", "day", "night"]
+const RETRO_NAMES := ["Off", "Light", "Strong"]
 const DAYNIGHT_NAMES := ["Clock", "Day", "Night"]
 const SEASONS := ["north", "south", "off"]
 const SEASON_NAMES := ["North", "South", "Off"]
@@ -50,7 +51,7 @@ var _update_check: CheckButton
 var _dirt: CheckButton
 var _fish_death: CheckButton
 var _water_fx: CheckButton
-var _retro: CheckButton
+var _retro: OptionButton
 var _visitors: CheckButton
 var _daynight: OptionButton
 var _seasons: OptionButton
@@ -151,7 +152,13 @@ func _ready() -> void:
 	_scale.tooltip_text = "Scales text, buttons and the tank together."
 	_scale.item_selected.connect(func(i): changed.emit("ui_scale", SCALES[i]))
 	_water_fx = _check(look, "Water light", "Light rays from the surface, deeper water and shimmering sand. Off saves a little battery.", "water_fx")
-	_retro = _check(look, "Retro screen", "Scanlines and a soft glow on bright things, like an old monitor.", "retro")
+	_retro = _option(look, "Retro screen", RETRO_NAMES)
+	_retro.tooltip_text = "An old TV look for the tank: a curved screen, scanlines and a soft glow.
+Strong adds color fringing, phosphor stripes, grain, a rolling band and afterglow trails."
+	_retro.item_selected.connect(func(i):
+		if i > 0:
+			changed.emit("retro_strength", "light" if i == 1 else "strong")
+		changed.emit("retro", i > 0))
 	_daynight = _option(look, "Day and night", DAYNIGHT_NAMES)
 	_daynight.tooltip_text = "Clock: the tank follows your clock through dawn, day, dusk and night. Day or Night: always that.\nDay fish sleep at night; night fish earn more."
 	_daynight.item_selected.connect(func(i): changed.emit("daynight", DAYNIGHT[i]))
@@ -307,7 +314,7 @@ func sync(values: Dictionary) -> void:
 	_update_check.set_pressed_no_signal(values.get("update_check", true))
 	_dirt.set_pressed_no_signal(values.get("dirt", true))
 	_water_fx.set_pressed_no_signal(values.get("water_fx", true))
-	_retro.set_pressed_no_signal(values.get("retro", false))
+	_retro.select(0 if not values.get("retro", false) else (2 if values.get("retro_strength", "light") == "strong" else 1))
 	_visitors.set_pressed_no_signal(values.get("visitors", true))
 	_daynight.select(max(0, DAYNIGHT.find(values.get("daynight", "clock"))))
 	_seasons.select(max(0, SEASONS.find(values.get("seasons", "north"))))

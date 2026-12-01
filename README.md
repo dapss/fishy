@@ -173,7 +173,7 @@ fishy/
     ├── settings.gd           # Preference defaults and config file persistence
     ├── updater.gd            # GitHub release check, download, and exe swap
     ├── water.gdshader        # Water light: rays, depth gradient, sand shimmer, night, seasons
-    ├── retro.gdshader        # Retro screen: scanlines, glow, dark corners
+    ├── retro.gdshader        # Retro screen: curved glass, scanlines, glow, afterglow
     └── ui/                   # Cards and panels shown over the tank
         ├── settings_panel.gd # Settings (tabs: Window, Look, Game, Save)
         ├── fish_card.gd      # Fish naming, stats, sell / cure / revive / flush

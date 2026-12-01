@@ -21,7 +21,7 @@ Over time, fish get hungry and show a `?` above them. Click anywhere in the wate
 
 Each fish eats only its own food (see [Food](#food)).
 
-Spend coins in the shop on new fish and upgrades. The shop has tabs for Fish, Food, Upgrades and Pearls (`Tab` switches); a dot marks any tab with something you can afford. Right-click or double-click any fish to name it, check its stats, or sell it (you have 8 seconds to undo a sale with `Ctrl+Z`).
+Spend coins in the shop on new fish and upgrades. The shop has tabs for Fish, Food, Upgrades and Pearls (`Tab` switches); a tab's name turns green when it has something you can afford. In big windows the shop is a sidebar next to the tank; in medium ones it sits under the tank, and in small ones it pops up over the tank (`S`). Each item shows how many you own and what it earns. The **buy** button next to the tabs picks how many one click buys: 1, 10, or as many as you can afford. Right-click or double-click any fish to name it, check its stats, or sell it (you have 8 seconds to undo a sale with `Ctrl+Z`).
 
 Keep the glass clean (see [Dirty Tanks](#dirty-tanks)).
 
@@ -74,7 +74,7 @@ Each species unlocks once you buy the one before it. The algae eater is always i
 
 Prices grow with your coin multiplier (Minerals, Seaweed, Castle), so food stays a small share of what a fish earns between meals. Fish ignore food that isn't theirs. The first fish that needs a new food comes with a free pack.
 
-- A click drops whatever the hungriest fish nearby eats. The food bar next to the info line (or `Q`) picks a food yourself.
+- A click drops whatever the hungriest fish nearby eats. The food button under the tank (or `Q`) picks a food yourself.
 - The auto-feeder drops each hungry fish's own food from your stock, also while the game is closed. When a food runs out, those fish go hungry and stop making coins (they don't die).
 - You can store 100 of each food; the **Food hopper** upgrade raises that to 250, 500 and 1,000.
 - The **Axolotl** doesn't eat. When it's lonely (`...`), move the mouse back and forth over it to pat it: pats cheer it up and teach it like meals do. A lonely Axolotl droops, its tail going limp, and a neglected one sulks (`:(`) and stops making coins.
@@ -128,7 +128,7 @@ You keep pearls, perks, stats and settings, plus one named fish (more with Old f
 
 ## Fishdex and Rare Colors
 
-Press `D` (or **Fishdex** in the shop's Fish tab) to see every fish and color you've found, and the visitors you've caught.
+Press `D` (or the **fishdex** button under the tank) to see every fish and color you've found, and the visitors you've caught.
 
 Every fish you buy might be a rare color:
 
@@ -175,7 +175,7 @@ Grime slowly builds up on the glass: it starts at random spots, spreads like alg
 | 85-100% | Down to -90% coins; sick fish drop a level every 2.5 minutes |
 | Fully covered for 10 min | The weakest sick fish dies, then another every 3 minutes (never your last fish) |
 
-**Cleaning.** Press `W` (or click `[ clean ]`), hold the left button and scrub. Slow, steady strokes clean best; fast ones mostly smear the grime ahead. The sponge fills up as it works and cleans worse: right-click to rinse it, or lift it out of the water for a moment. Old grime gets stubborn and takes more passes. Scrub the tank spotless for +25% coins for 3 minutes.
+**Cleaning.** Press `W` (or click **clean** under the tank), hold the left button and scrub. Slow, steady strokes clean best; fast ones mostly smear the grime ahead. The sponge fills up as it works and cleans worse: right-click to rinse it, or lift it out of the water for a moment. Old grime gets stubborn and takes more passes. Scrub the tank spotless for +25% coins for 3 minutes.
 
 **Dead fish** float belly-up with a revive countdown (5 minutes, counted only while the game is open). Right-click one to revive it with Fish Medicine (the tank must be below 60%; it comes back one level lower) or flush it for a small refund. Too late and it turns to bones, which can only be flushed. Dead fish left in the tank make grime grow faster. Medicine also cures sick fish.
 
@@ -183,7 +183,7 @@ While the game is closed, grime only grows to 85% and nothing gets sick or dies.
 
 ## Desktop Widget
 
-Press `Esc` (or click `[ = ]`) to configure fishy as a corner desktop companion:
+Press `Esc` (or click the `≡` button) to configure fishy as a corner desktop companion:
 
 1. Turn on **Borderless window** and **Always on top**.
 2. Pick a **Widget size**: Tiny (`360x240`), Small (`460x300`), or Normal (`560x360`).
@@ -197,7 +197,7 @@ Optional settings for running all day:
 
 Looks:
 - **Water light** (on by default) adds slow light rays from the surface, deeper water toward the sand and a shimmer on the sand. It costs well under a millisecond per frame.
-- **Retro screen** (off by default) adds scanlines and a soft glow around bright characters, like an old monitor.
+- **Retro screen** (off by default) makes the tank look like an old TV: a slightly curved screen with rounded corners, scanlines and a soft glow around bright characters. **Strong** adds color fringing, phosphor stripes, grain, a slow rolling band and short afterglow trails behind moving things. Only the tank gets the effect; the rest of the window stays sharp.
 - **Day and night** follows your clock by default (**Clock**); pick **Day** or **Night** to keep it that way.
 - **Seasons** follow your calendar (**North**); pick **South** if you live in the southern half of the world, or **Off**.
 - **Visitors** (on by default) can be turned off for a calmer tank.
@@ -227,7 +227,7 @@ Looks:
 | `W` | Clean mode on / off |
 | `Q` | What a click drops: auto, or a food |
 | `Space` | Collect all coins |
-| `L` | Open fish list |
+| `L` | Open fish list (or the **fish** button under the tank) |
 | `D` | Open the Fishdex |
 | `Tab` | Next shop tab (Fish, Food, Upgrades, Pearls), or next settings tab while settings are open |
 | `O` | Pearls and moving to a new tank |

@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES := [
 	{
+		"version": "0.7.0",
+		"notes": [
+			"A new look: money and a goal bar up top, your tools under the tank, and in big windows the shop is a sidebar.",
+			"Shop items show how many you own and what each earns. The buy button picks 1, 10 or as many as you can afford.",
+			"Easier to read: brighter text, and prices you can afford are marked with >.",
+			"Retro screen is now a curved old TV, in Light or Strong. Strong adds grain, a rolling band and afterglow trails.",
+		],
+	},
+	{
 		"version": "0.6.1",
 		"notes": [
 			"The $75 fish that loves pats is now the Axolotl, with a new look. Yours keep their levels and names.",

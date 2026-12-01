@@ -61,7 +61,7 @@ var medicine := 0                 # Fish Medicine in stock
 var food_seen := {}               # paid foods the player has needed so far (they show in the shop)
 var food_button: Button           # what a click drops, plus the food in stock
 var food_label: Label
-var food_flow: HFlowContainer
+var food_flow: GridContainer
 var food_buttons := {}            # paid food kind -> Button
 var treat_buttons := {}           # "gourmet" / "golden" -> Button
 var _save_predates_dirt := false         # true when the save predates dirty tanks
@@ -77,7 +77,6 @@ var title_label: Label
 var money_label: Label
 var stats_label: Label
 var goal_label: Label
-var bar_spacer: Control
 var top_row: HBoxContainer
 var outer_margin: MarginContainer
 var settings_button: Button
@@ -149,6 +148,36 @@ var grip: Control
 var fish_buttons: Array = []
 var upgrade_buttons := {}
 var compact := false
+var wide := false                 # big window: the shop is a sidebar next to the tank
+# How many one click buys: 1, 10, or 0 = as many as you can afford.
+var buy_mode := 1
+var buy_mode_button: Button
+var tab_row: HFlowContainer
+var shop_head: HBoxContainer       # under the tabs: a hint and the buy amount
+var rate_label: Label
+var money_row: HBoxContainer
+var goal_row: HBoxContainer
+var goal_bar: ProgressBar
+var goal_left_label: Label
+var goal_line: ProgressBar        # tiny windows: just a thin bar under the top bar
+var body: HBoxContainer
+var left_vb: VBoxContainer
+var dock_bar: PanelContainer
+var side_panel: PanelContainer
+var side_scroll: ScrollContainer
+# Shop rows: price Button -> {row, icon, name, sub, icon_w}
+var row_parts := {}
+var shop_grids: Array = []
+var _row_style: StyleBoxFlat
+var _row_hover: StyleBoxFlat
+const GOAL_TIP := "The cheapest thing in the shop you can't afford yet."
+# The shop is a sidebar from this window size (x UI scale).
+const WIDE_FROM := Vector2(900, 470)
+const UPGRADE_ICONS := {
+	"snail": "_@'", "feeder": "[v]", "minerals": "<>", "tank": "[_]", "weed": ")(",
+	"castle": "[~]", "sponge": "###", "hopper": "[:]", "hatchery": "o.o", "reef": "^^^",
+	"diver": "(o)", "filter": "[=]", "uv": "-*-",
+}
 
 var _msg := ""
 var _msg_time := 0.0
@@ -649,17 +678,18 @@ func _buy_fish(i: int) -> void:
 	if moves < Data.needs_moves(i):
 		_say("The %s only comes to tanks you've moved to %d times (O)." % [Data.SPECIES[i].name, Data.needs_moves(i)])
 		return
-	var many := Input.is_key_pressed(KEY_SHIFT)
+	if tank.room_used() >= capacity():
+		_say("The tank is full! Buy a bigger tank or sell a fish.")
+		return
+	var plan := _fish_bulk(i, Input.is_key_pressed(KEY_SHIFT))
+	if plan[0] == 0 or money < plan[1]:
+		return
 	var n := 0
 	var rares := []
 	var new_finds := []
-	while true:
+	while n < plan[0]:
 		var cost := fish_cost(i)
-		if money < cost:
-			break
-		if tank.room_used() >= capacity():
-			if n == 0:
-				_say("The tank is full! Buy a bigger tank or sell a fish.")
+		if money < cost or tank.room_used() >= capacity():
 			break
 		money -= cost
 		var nf = tank.add_fish(i, 0, 0, 0.3, true)
@@ -669,8 +699,6 @@ func _buy_fish(i: int) -> void:
 		if nf.variant != "":
 			rares.append(nf)
 		n += 1
-		if not many:
-			break
 	if n == 0:
 		return
 	if chain:
@@ -697,17 +725,17 @@ func _buy_fish(i: int) -> void:
 
 func _buy_upgrade(key: String) -> void:
 	var u: Dictionary = Data.UPGRADES[key]
-	var many := Input.is_key_pressed(KEY_SHIFT)
+	var plan := _upgrade_bulk(key, Input.is_key_pressed(KEY_SHIFT))
+	if plan[0] == 0 or money < plan[1]:
+		return
 	var n := 0
-	while int(upgrades[key]) < int(u.max):
+	while n < plan[0] and int(upgrades[key]) < int(u.max):
 		var cost := Data.upgrade_cost(key, upgrades[key])
 		if money < cost:
 			break
 		money -= cost
 		upgrades[key] += 1
 		n += 1
-		if not many:
-			break
 	if n == 0:
 		return
 	_apply_upgrades()
@@ -1182,7 +1210,7 @@ func _build_theme() -> Theme:
 	normal.bg_color = Color("0f1a2b")
 	normal.border_color = Color("2b5876")
 	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(2)
+	normal.set_corner_radius_all(0)
 	normal.content_margin_left = 10
 	normal.content_margin_right = 10
 	normal.content_margin_top = 4
@@ -1206,7 +1234,7 @@ func _build_theme() -> Theme:
 		th.set_color("font_hover_color", type, Color("ffffff"))
 		th.set_color("font_pressed_color", type, Color("ffffff"))
 		th.set_color("font_hover_pressed_color", type, Color("ffffff"))
-		th.set_color("font_disabled_color", type, Color("4a5d70"))
+		th.set_color("font_disabled_color", type, Color("8aa8bf"))
 	th.set_color("font_color", "Label", Color("9fc7e0"))
 
 	var edit := disabled.duplicate() as StyleBoxFlat
@@ -1223,7 +1251,7 @@ func _build_theme() -> Theme:
 	panel.bg_color = Color("0b1322")
 	panel.border_color = Color("2b5876")
 	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(3)
+	panel.set_corner_radius_all(0)
 	panel.set_content_margin_all(14)
 	th.set_stylebox("panel", "PanelContainer", panel)
 	th.set_stylebox("panel", "PopupMenu", panel)
@@ -1235,14 +1263,14 @@ func _build_theme() -> Theme:
 
 	_label_backing = StyleBoxFlat.new()
 	_label_backing.bg_color = Color("0b1322")
-	_label_backing.set_corner_radius_all(3)
+	_label_backing.set_corner_radius_all(0)
 	_label_backing.content_margin_left = 8
 	_label_backing.content_margin_right = 8
 
 	# Buttons you can afford right now glow green.
 	_afford_normal = normal.duplicate() as StyleBoxFlat
 	_afford_normal.bg_color = Color("0f2a22")
-	_afford_normal.border_color = Color("3fbf7f")
+	_afford_normal.border_color = Color("5fdf9f")
 	_afford_hover = _afford_normal.duplicate() as StyleBoxFlat
 	_afford_hover.bg_color = Color("16402f")
 	_afford_hover.border_color = Color("7fffb0")
@@ -1272,6 +1300,19 @@ func _build_theme() -> Theme:
 	_tab_on_tight.content_margin_right = 5
 	_tab_on_tight.content_margin_top = 2
 	_tab_on_tight.content_margin_bottom = 2
+	# Shop rows.
+	_row_style = StyleBoxFlat.new()
+	_row_style.bg_color = Color("0d1828")
+	_row_style.border_color = Color("1b3247")
+	_row_style.set_border_width_all(1)
+	_row_style.set_corner_radius_all(0)
+	_row_style.content_margin_left = 8
+	_row_style.content_margin_right = 4
+	_row_style.content_margin_top = 3
+	_row_style.content_margin_bottom = 3
+	_row_hover = _row_style.duplicate() as StyleBoxFlat
+	_row_hover.bg_color = Color("12233a")
+	_row_hover.border_color = Color("2b5876")
 	return th
 
 
@@ -1298,7 +1339,7 @@ func _build_ui() -> void:
 	top_bar = PanelContainer.new()
 	var bar_style := StyleBoxFlat.new()
 	bar_style.bg_color = Color("0b1322")
-	bar_style.set_corner_radius_all(3)
+	bar_style.set_corner_radius_all(0)
 	bar_style.content_margin_left = 8
 	bar_style.content_margin_right = 4
 	bar_style.content_margin_top = 2
@@ -1310,40 +1351,64 @@ func _build_ui() -> void:
 	main_vb.add_child(top_bar)
 	var top := HBoxContainer.new()
 	top_row = top
-	top.add_theme_constant_override("separation", 12)
+	top.add_theme_constant_override("separation", 10)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(top)
 	title_label = Label.new()
-	title_label.text = "><> fishy <><"
+	title_label.text = "><> fishy"
 	title_label.add_theme_color_override("font_color", Color("5fb3d9"))
+	title_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(title_label)
+	# Money in the middle, the goal under it.
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 0)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(mid)
+	money_row = HBoxContainer.new()
+	money_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	money_row.add_theme_constant_override("separation", 10)
+	money_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(money_row)
 	money_label = Label.new()
 	money_label.add_theme_color_override("font_color", Color("ffd84d"))
-	top.add_child(money_label)
+	money_row.add_child(money_label)
+	rate_label = Label.new()
+	rate_label.add_theme_color_override("font_color", Color("7fcf9f"))
+	rate_label.tooltip_text = "About how much your tank earns per second."
+	rate_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	money_row.add_child(rate_label)
+	# Timed boosts (2x XP, golden flakes, the turtle).
 	stats_label = Label.new()
-	stats_label.clip_text = true
-	stats_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(stats_label)
+	stats_label.add_theme_color_override("font_color", Color("f2d25c"))
+	money_row.add_child(stats_label)
+	goal_row = HBoxContainer.new()
+	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	goal_row.add_theme_constant_override("separation", 8)
+	goal_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	goal_row.tooltip_text = GOAL_TIP
+	mid.add_child(goal_row)
 	goal_label = Label.new()
-	goal_label.add_theme_color_override("font_color", Color("7fcf9f"))
-	goal_label.tooltip_text = "The cheapest thing in the shop you can't afford yet."
-	goal_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	top.add_child(goal_label)
-	# Fills the gap in compact mode, where the stats label is hidden.
-	bar_spacer = Control.new()
-	bar_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(bar_spacer)
-	shop_button = _make_button("[ shop ]", _toggle_shop)
+	goal_label.add_theme_color_override("font_color", Color("9fc7e0"))
+	goal_row.add_child(goal_label)
+	goal_bar = _make_bar(Color("3fbf7f"))
+	goal_bar.custom_minimum_size = Vector2(140, 7)
+	goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	goal_row.add_child(goal_bar)
+	goal_left_label = Label.new()
+	goal_left_label.add_theme_color_override("font_color", Color("a9c6da"))
+	goal_row.add_child(goal_left_label)
+	shop_button = _make_button("shop", _toggle_shop)
 	shop_button.tooltip_text = "Open the shop (S)"
 	top.add_child(shop_button)
-	pin_button = _make_button("[ pin ]", func(): _set_setting("on_top", not settings.values.on_top))
-	pin_button.tooltip_text = "Keep the tank above other windows."
+	pin_button = _make_button("pin", func(): _set_setting("on_top", not settings.values.on_top))
+	pin_button.tooltip_text = "Keep the tank above other windows (P)."
 	top.add_child(pin_button)
-	help_button = _make_button("[ ? ]", _toggle_help)
+	help_button = _make_button("?", _toggle_help)
 	help_button.tooltip_text = "Help (F1)"
 	top.add_child(help_button)
-	settings_button = _make_button("[ = ]", _toggle_settings)
+	settings_button = _make_button("\u2261", _toggle_settings)
 	settings_button.tooltip_text = "Settings (Esc)"
 	top.add_child(settings_button)
 	min_button = _make_button("_", _minimize)
@@ -1352,6 +1417,40 @@ func _build_ui() -> void:
 	close_button = _make_button("x", _close_pressed)
 	close_button.tooltip_text = "Save and quit"
 	top.add_child(close_button)
+	for b in [shop_button, pin_button, help_button, settings_button, min_button, close_button]:
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.custom_minimum_size.x = 26
+
+	# Tiny windows: the goal as a thin line under the top bar.
+	goal_line = _make_bar(Color("3fbf7f"))
+	goal_line.custom_minimum_size.y = 3
+	goal_line.mouse_filter = Control.MOUSE_FILTER_PASS
+	goal_line.tooltip_text = GOAL_TIP
+	goal_line.visible = false
+	main_vb.add_child(goal_line)
+
+	# The tank and its tool bar on the left; in big windows the shop on the right.
+	body = HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	main_vb.add_child(body)
+	left_vb = VBoxContainer.new()
+	left_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_vb.add_theme_constant_override("separation", 6)
+	body.add_child(left_vb)
+	side_panel = PanelContainer.new()
+	var side_style := StyleBoxFlat.new()
+	side_style.bg_color = Color("0b1322")
+	side_style.border_color = Color("1b3247")
+	side_style.set_border_width_all(1)
+	side_style.set_corner_radius_all(0)
+	side_style.set_content_margin_all(8)
+	side_panel.add_theme_stylebox_override("panel", side_style)
+	side_panel.visible = false
+	body.add_child(side_panel)
+	side_scroll = ScrollContainer.new()
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_panel.add_child(side_scroll)
 
 	# Tank.
 	tank = TankScript.new()
@@ -1375,30 +1474,44 @@ func _build_ui() -> void:
 				tank.date_override = Vector2i(int(md[0]), int(md[1]))
 	# Snail pickups are quieter and rate-limited so they don't get annoying.
 	tank.sfx.connect(func(sound, gain): audio.play(sound, gain, 140 if gain < 0.5 else 45))
-	main_vb.add_child(tank)
+	left_vb.add_child(tank)
 
+	# The tool bar under the tank: food, cleaning, the message line, fish list, Fishdex.
+	dock_bar = PanelContainer.new()
+	var dock_style := StyleBoxFlat.new()
+	dock_style.bg_color = Color("0b1322")
+	dock_style.set_corner_radius_all(0)
+	dock_style.set_content_margin_all(3)
+	dock_bar.add_theme_stylebox_override("panel", dock_style)
+	left_vb.add_child(dock_bar)
 	var info_row := HBoxContainer.new()
-	info_row.add_theme_constant_override("separation", 8)
-	main_vb.add_child(info_row)
+	info_row.add_theme_constant_override("separation", 6)
+	dock_bar.add_child(info_row)
+	food_button = _make_button("", _cycle_food)
+	food_button.tooltip_text = "What a click drops, and the food you have.\nauto: whatever the hungriest fish nearby eats.\nClick (or Q) to change."
+	food_button.visible = false
+	info_row.add_child(food_button)
+	clean_button = _make_button("clean", _toggle_clean)
+	clean_button.tooltip_text = "Clean mode (W): hold left and scrub the glass.\nSlow strokes clean best. Right-click rinses the sponge."
+	info_row.add_child(clean_button)
 	info_label = Label.new()
 	info_label.custom_minimum_size.y = 20
 	info_label.clip_text = true
 	info_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_floating_labels.append(info_label)
+	info_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	info_row.add_child(info_label)
-	undo_button = _make_button("[ undo sell ]", _undo_sell)
+	undo_button = _make_button("undo sell", _undo_sell)
 	undo_button.tooltip_text = "Get the fish back (Ctrl+Z)"
 	undo_button.visible = false
 	info_row.add_child(undo_button)
-	food_button = _make_button("", _cycle_food)
-	food_button.tooltip_text = "What a click drops, and the food you have.\nauto: whatever the hungriest fish nearby eats.\nClick (or Q) to change."
-	food_button.visible = false
-	info_row.add_child(food_button)
-	clean_button = _make_button("[ clean ]", _toggle_clean)
-	clean_button.tooltip_text = "Clean mode (W): hold left and scrub the glass.\nSlow strokes clean best. Right-click rinses the sponge."
-	info_row.add_child(clean_button)
+	fish_list_button = _make_button("", _toggle_fish_list)
+	fish_list_button.tooltip_text = "Your fish, with level and hunger (L)."
+	info_row.add_child(fish_list_button)
+	fishdex_button = _make_button("", _toggle_fishdex)
+	fishdex_button.tooltip_text = "Every fish and rare color you've found (D).\nEach find: +0.5% coins."
+	info_row.add_child(fishdex_button)
 
 	# Shop: a row of tabs, and one section at a time under it.
 	shop_box = VBoxContainer.new()
@@ -1407,13 +1520,25 @@ func _build_ui() -> void:
 	shop_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_full_scroll = ScrollContainer.new()
 	shop_full_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	main_vb.add_child(shop_full_scroll)
+	left_vb.add_child(shop_full_scroll)
 	shop_full_scroll.add_child(shop_box)
-	# A flow container, so the list button drops under the tabs in narrow windows.
-	var tab_row := HFlowContainer.new()
+	var tab_line := HBoxContainer.new()
+	tab_line.add_theme_constant_override("separation", 4)
+	shop_box.add_child(tab_line)
+	tab_row = HFlowContainer.new()
+	tab_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_row.add_theme_constant_override("h_separation", 4)
 	tab_row.add_theme_constant_override("v_separation", 4)
-	shop_box.add_child(tab_row)
+	tab_line.add_child(tab_row)
+	shop_head = HBoxContainer.new()
+	shop_box.add_child(shop_head)
+	fish_section_label = _hint_label("")
+	fish_section_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_head.add_child(fish_section_label)
+	# The buy amount sits in this row; in tiny windows at the end of the tabs.
+	buy_mode_button = _make_button("", _cycle_buy_mode)
+	buy_mode_button.tooltip_text = "How many one click buys: 1, 10, or as many as you can afford.\nShift-click always buys as many as you can."
+	shop_head.add_child(buy_mode_button)
 	for t in SHOP_TABS:
 		var b := _make_button("", _set_shop_tab.bind(t))
 		b.tooltip_text = "Tab: next shop tab"
@@ -1425,26 +1550,13 @@ func _build_ui() -> void:
 	fish_sec.add_theme_constant_override("separation", 6)
 	shop_box.add_child(fish_sec)
 	shop_sections.fish = fish_sec
-	var fish_head := HBoxContainer.new()
-	fish_sec.add_child(fish_head)
-	fish_section_label = _hint_label("Keys 1-9 and 0 buy fish. Shift = buy as many as you can.")
-	fish_section_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fish_head.add_child(fish_section_label)
-	fish_list_button = _make_button("Fish list (L)", _toggle_fish_list)
-	fish_list_button.tooltip_text = "Every fish in your tank, with level and hunger."
-	fish_head.add_child(fish_list_button)
-	fishdex_button = _make_button("Fishdex (D)", _toggle_fishdex)
-	fishdex_button.tooltip_text = "Every fish and rare color you've found."
-	fish_head.add_child(fishdex_button)
 	tank_full_label = _hint_label("")
 	tank_full_label.add_theme_color_override("font_color", Color("d9a35f"))
 	fish_sec.add_child(tank_full_label)
 	var fish_flow := _shop_flow()
 	fish_sec.add_child(fish_flow)
 	for i in Data.SHOP_ORDER:
-		var b := _make_button("", _buy_fish.bind(i))
-		fish_flow.add_child(b)
-		fish_buttons.append(b)
+		fish_buttons.append(_shop_row(_buy_fish.bind(i), fish_flow, 9))
 
 	# Food
 	var food_sec := VBoxContainer.new()
@@ -1452,37 +1564,32 @@ func _build_ui() -> void:
 	shop_box.add_child(food_sec)
 	shop_sections.food = food_sec
 	food_label = _hint_label("Each fish eats only its own food. Treats help every fish.")
+	food_label.clip_text = false
+	food_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	food_sec.add_child(food_label)
 	food_flow = _shop_flow()
 	food_sec.add_child(food_flow)
 	for k in Data.PAID_FOODS:
-		var b := _make_button("", _buy_food.bind(k))
-		food_flow.add_child(b)
-		food_buttons[k] = b
+		food_buttons[k] = _shop_row(_buy_food.bind(k), food_flow, 3)
 	for t in ["gourmet", "golden"]:
-		var b := _make_button("", _buy_treat.bind(t))
-		food_flow.add_child(b)
-		treat_buttons[t] = b
+		treat_buttons[t] = _shop_row(_buy_treat.bind(t), food_flow, 3)
 
 	# Upgrades, in small groups.
 	var up_sec := VBoxContainer.new()
 	up_sec.add_theme_constant_override("separation", 4)
 	shop_box.add_child(up_sec)
 	shop_sections.upgrades = up_sec
-	medicine_button = _make_button("", _buy_medicine)
 	for g in UPGRADE_GROUPS:
 		var gl := _hint_label(String(g[0]))
-		gl.add_theme_color_override("font_color", Color("5f8fae"))
+		gl.add_theme_color_override("font_color", Color("a9c6da"))
 		up_sec.add_child(gl)
 		var flow := _shop_flow()
 		up_sec.add_child(flow)
 		upgrade_groups.append([gl, flow])
 		for key in g[1]:
-			var b := _make_button("", _buy_upgrade.bind(key))
-			flow.add_child(b)
-			upgrade_buttons[key] = b
+			upgrade_buttons[key] = _shop_row(_buy_upgrade.bind(key), flow, 3)
 		if g[0] == "Care":
-			flow.add_child(medicine_button)
+			medicine_button = _shop_row(_buy_medicine, flow, 3)
 	maxed_label = _hint_label("")
 	up_sec.add_child(maxed_label)
 
@@ -1498,13 +1605,12 @@ func _build_ui() -> void:
 	var pearl_flow := _shop_flow()
 	pearl_sec.add_child(pearl_flow)
 	pearl_button = _make_button("", _toggle_pearls)
-	pearl_flow.add_child(pearl_button)
+	pearl_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pearl_sec.add_child(pearl_button)
 	for key in Data.UPGRADES:
 		if not upgrade_buttons.has(key):
 			# Upgrades that belong with pearls (Pearl diver).
-			var b := _make_button("", _buy_upgrade.bind(key))
-			pearl_flow.add_child(b)
-			upgrade_buttons[key] = b
+			upgrade_buttons[key] = _shop_row(_buy_upgrade.bind(key), pearl_flow, 3)
 	_show_shop_tab()
 
 	# Shop pop-up used in compact mode: covers the bottom of the tank.
@@ -1529,7 +1635,7 @@ func _build_ui() -> void:
 	tip_style.bg_color = Color("0f2a22")
 	tip_style.border_color = Color("3fbf7f")
 	tip_style.set_border_width_all(1)
-	tip_style.set_corner_radius_all(4)
+	tip_style.set_corner_radius_all(0)
 	tip_style.set_content_margin_all(10)
 	tip_box.add_theme_stylebox_override("panel", tip_style)
 	tip_box.anchor_left = 0.5
@@ -1625,7 +1731,7 @@ func _make_button(text: String, cb: Callable) -> Button:
 func _hint_label(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", Color("3a6b8a"))
+	l.add_theme_color_override("font_color", Color("7a98b0"))
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1633,11 +1739,152 @@ func _hint_label(text: String) -> Label:
 	return l
 
 
-func _shop_flow() -> HFlowContainer:
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 6)
-	return flow
+# Shop rows sit in a grid: one column in the sidebar, more under a wide tank.
+func _shop_flow() -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 1
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 4)
+	shop_grids.append(grid)
+	return grid
+
+
+# One shop item: a little picture, its name with a line under it, and a
+# price button. Clicking anywhere on the row buys too.
+func _shop_row(cb: Callable, parent: Control, icon_chars: int) -> Button:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", _row_style)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	parent.add_child(row)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(hb)
+	var icon := Label.new()
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(icon)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", -3)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(vb)
+	var name_l := Label.new()
+	name_l.clip_text = true
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	vb.add_child(name_l)
+	var sub := Label.new()
+	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sub.add_theme_color_override("font_color", Color("8aa8bf"))
+	vb.add_child(sub)
+	var b := _make_button("", cb)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hb.add_child(b)
+	row.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not b.disabled:
+			b.pressed.emit())
+	row.mouse_entered.connect(func(): row.add_theme_stylebox_override("panel", _row_hover))
+	row.mouse_exited.connect(func(): row.add_theme_stylebox_override("panel", _row_style))
+	row_parts[b] = {"row": row, "icon": icon, "name": name_l, "sub": sub, "icon_w": icon_chars}
+	return b
+
+
+func _set_row(b: Button, icon: String, icon_color: Color, name: String, sub: String, price: String, locked := false) -> void:
+	var r: Dictionary = row_parts[b]
+	r.icon.text = icon
+	r.icon.add_theme_color_override("font_color", icon_color)
+	r.name.text = name
+	r.name.add_theme_color_override("font_color", Color("8aa8bf") if locked else Color("e6f2ff"))
+	r.sub.text = sub
+	r.sub.visible = sub != "" and wide
+	b.text = price
+
+
+# Rows follow their price button: hidden with it, its tooltip, dim when locked.
+func _sync_rows() -> void:
+	for b in row_parts:
+		var r: Dictionary = row_parts[b]
+		r.row.visible = b.visible
+		r.row.tooltip_text = b.tooltip_text
+
+
+# "Snail _@'" -> "Snail": the row already shows the little picture.
+func _plain_name(n: String) -> String:
+	var parts := n.split(" ")
+	if parts.size() > 1 and parts[-1].to_upper() == parts[-1].to_lower():
+		parts.remove_at(parts.size() - 1)
+	return " ".join(parts)
+
+
+func _make_bar(fill: Color) -> ProgressBar:
+	var pb := ProgressBar.new()
+	pb.show_percentage = false
+	pb.min_value = 0.0
+	pb.max_value = 1.0
+	pb.step = 0.0
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color("14263a")
+	back.set_corner_radius_all(0)
+	var front := StyleBoxFlat.new()
+	front.bg_color = fill
+	front.set_corner_radius_all(0)
+	pb.add_theme_stylebox_override("background", back)
+	pb.add_theme_stylebox_override("fill", front)
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pb
+
+
+func _cycle_buy_mode() -> void:
+	buy_mode = {1: 10, 10: 0, 0: 1}[buy_mode]
+	_refresh()
+
+
+func _buy_mode_text() -> String:
+	return "max" if buy_mode == 0 else "x%d" % buy_mode
+
+
+# How many of a fish the next click buys, and what they cost together.
+func _fish_bulk(i: int, all := false) -> Array:
+	var sp: Dictionary = Data.SPECIES[i]
+	var room: int = capacity() - tank.room_used()
+	var mode := 0 if all else buy_mode
+	var want := 1000 if mode == 0 else mode
+	var have := owned(i)
+	var n := 0
+	var total := 0.0
+	for k in mini(want, maxi(room, 0)):
+		var c: float = floor(float(sp.cost) * pow(Data.cost_growth(i), have + k))
+		if mode == 0 and k > 0 and total + c > money:
+			break
+		total += c
+		n += 1
+	if n == 0:
+		return [0, fish_cost(i)]
+	return [n, total]
+
+
+func _upgrade_bulk(key: String, all := false) -> Array:
+	var lv: int = upgrades[key]
+	var left: int = int(Data.UPGRADES[key].max) - lv
+	var mode := 0 if all else buy_mode
+	var want := 1000 if mode == 0 else mode
+	var n := 0
+	var total := 0.0
+	for k in mini(want, maxi(left, 0)):
+		var c := Data.upgrade_cost(key, lv + k)
+		if mode == 0 and k > 0 and total + c > money:
+			break
+		total += c
+		n += 1
+	return [n, total]
+
+
+func _price_text(n: int, total: float) -> String:
+	return ("x%d $%s" % [n, Data.fmt(total)]) if n > 1 else "$" + Data.fmt(total)
 
 
 func _tab_shown(t: String) -> bool:
@@ -1683,17 +1930,20 @@ func _refresh_tabs() -> void:
 	if h != _shop_h:
 		_shop_h = h
 		_fit_popups.call_deferred()
+	var any_buy := false
 	for t in SHOP_TABS:
 		var b: Button = tab_buttons[t]
 		b.visible = _tab_shown(t)
 		var dot := _section_has_buy(shop_sections[t])
+		any_buy = any_buy or (dot and b.visible)
 		var label: String = TAB_NAMES[t]
 		if compact and t == "upgrades":
 			label = "Upgr"
 		if t == "pearls":
 			label += " %d" % pearls
-		b.text = label + (" \u2022" if dot else "")
-		var on: bool = t == shop_tab
+		b.text = label
+		b.tooltip_text = "Something here is affordable.\nTab: next shop tab" if dot and not on_tab(t) else "Tab: next shop tab"
+		var on: bool = on_tab(t)
 		for state in ["normal", "hover", "pressed"]:
 			if on:
 				b.add_theme_stylebox_override(state, _tab_on_tight if compact else _tab_on)
@@ -1701,13 +1951,26 @@ func _refresh_tabs() -> void:
 				b.add_theme_stylebox_override(state, _compact_btn.get(state, _compact_btn.normal))
 			else:
 				b.remove_theme_stylebox_override(state)
-		b.add_theme_color_override("font_color", Color("e8f4ff") if on else (Color("b8ffd6") if dot else Color("6f97b3")))
+		b.add_theme_color_override("font_color", Color("ffffff") if on else (Color("b8ffd6") if dot else Color("a9c6da")))
+	# Tiny windows: the shop button glows when there's something to buy.
+	if any_buy:
+		shop_button.add_theme_stylebox_override("normal", _afford_tight.normal)
+		shop_button.add_theme_color_override("font_color", Color("b8ffd6"))
+	else:
+		shop_button.add_theme_stylebox_override("normal", _compact_btn.normal)
+		shop_button.remove_theme_color_override("font_color")
+	shop_button.tooltip_text = "Open the shop (S)" + ("
+Something there is affordable." if any_buy else "")
+
+
+func on_tab(t: String) -> bool:
+	return t == shop_tab
 
 
 func _section_has_buy(node: Node) -> bool:
 	for c in node.get_children():
 		if c is Button:
-			if c.visible and not c.disabled and c != pearl_button and c != fish_list_button and c != fishdex_button:
+			if c.visible and not c.disabled and c != pearl_button:
 				return true
 		elif c is Control and c.visible and _section_has_buy(c):
 			return true
@@ -1717,7 +1980,7 @@ func _section_has_buy(node: Node) -> bool:
 func _section_label(text: String) -> Label:
 	var l := Label.new()
 	l.text = "-- " + text + " --"
-	l.add_theme_color_override("font_color", Color("3a6b8a"))
+	l.add_theme_color_override("font_color", Color("7a98b0"))
 	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_floating_labels.append(l)
 	_section_labels.append(l)
@@ -1822,7 +2085,7 @@ func _tip_text(id: String) -> String:
 					return "Your shark is hungry ( ? ). Sharks don't eat pellets, they hunt guppies (named ones are safe). A Guppy hatchery keeps them fed."
 		"buy":
 			if lifetime > 0.0 and money >= fish_cost(0) and tank.room_used() < capacity():
-				return "You can afford another fish! " + ("Open the [ shop ] (S)." if compact else "Buy one below, or press 1.")
+				return "You can afford another fish! " + ("Open the shop (S)." if compact else "Buy one in the shop, or press 1.")
 		"snail":
 			if upgrades.snail == 0 and money >= Data.upgrade_cost("snail", 0):
 				return "Tired of clicking coins? A snail collects them for you. It's in the shop."
@@ -1831,7 +2094,7 @@ func _tip_text(id: String) -> String:
 				return "Tip: right-click a fish to name it or see its stats."
 		"dirt":
 			if settings.values.dirt and tank.dirt_level() >= 0.2:
-				return "The glass is getting dirty. Press W (or [ clean ]) and scrub with the left button held. Right-click rinses the sponge."
+				return "The glass is getting dirty. Press W (or the clean button) and scrub with the left button held. Right-click rinses the sponge."
 		"settings":
 			if _play_time > 240.0:
 				return "Tip: Esc opens settings: desktop widget mode, always on top, sound, text size."
@@ -1880,7 +2143,7 @@ func _apply_settings() -> void:
 	tank.transparent_outside = v.transparent
 	tank.dirt_enabled = v.dirt
 	tank.deaths_enabled = v.fish_death
-	tank.set_effects(v.water_fx, v.retro)
+	tank.set_effects(v.water_fx, v.retro, v.get("retro_strength", "light") == "strong")
 	tank.visitors_enabled = v.visitors
 	if tank.daynight != v.daynight:
 		tank.set_daynight(v.daynight)
@@ -1897,14 +2160,13 @@ func _apply_settings() -> void:
 	# Text and tank size.
 	var s := float(v.ui_scale)
 	theme.default_font_size = int(round(15.0 * s))
-	money_label.add_theme_font_size_override("font_size", int(round(18.0 * s)))
 	for l in _section_labels:
 		l.add_theme_font_size_override("font_size", int(round(13.0 * s)))
 	tank.base_font_size = int(round(16.0 * s))
 	tank._recalc_grid()
 	audio.volume = int(v.volume) / 100.0
 	_apply_fps()
-	pin_button.text = "[ unpin ]" if v.on_top else "[ pin ]"
+	pin_button.text = "unpin" if v.on_top else "pin"
 	grip.visible = v.borderless
 	min_button.visible = v.borderless
 	close_button.visible = v.borderless
@@ -1927,50 +2189,55 @@ func _update_layout() -> void:
 	if shop_box == null:
 		return
 	var mode: String = settings.values.layout
-	var limit: Vector2 = COMPACT_BELOW * float(settings.values.ui_scale)
-	var want := mode == "compact" or (mode == "auto" and (size.x < limit.x or size.y < limit.y))
-	title_label.visible = not want
-	stats_label.visible = not want
-	goal_label.visible = not want
-	bar_spacer.visible = want
-	shop_button.visible = want
-	# Very narrow widgets: tighter spacing, and the pin button steps aside
-	# (pinning is still in settings and the tray menu).
 	var scale := float(settings.values.ui_scale)
-	top_row.add_theme_constant_override("separation", 6 if want else 12)
-	pin_button.visible = not (want and size.x < 470.0 * scale)
-	_style_for_size(want, scale)
-	if want == compact:
-		return
+	var limit: Vector2 = COMPACT_BELOW * scale
+	var want := mode == "compact" or (mode == "auto" and (size.x < limit.x or size.y < limit.y))
+	var want_wide := not want and size.x >= WIDE_FROM.x * scale and size.y >= WIDE_FROM.y * scale
+	var changed := want != compact or want_wide != wide
 	compact = want
-	shop_box.get_parent().remove_child(shop_box)
-	if compact:
-		shop_scroll.add_child(shop_box)
-	else:
-		shop_full_scroll.add_child(shop_box)
+	wide = want_wide
+	title_label.visible = not compact
+	goal_row.visible = not compact
+	goal_line.visible = compact
+	shop_button.visible = compact
+	help_button.visible = not compact          # F1, and Help in settings
+	money_row.alignment = BoxContainer.ALIGNMENT_BEGIN if compact else BoxContainer.ALIGNMENT_CENTER
+	top_row.add_theme_constant_override("separation", 6 if compact else 10)
+	# Very narrow widgets: the pin button steps aside (P, settings, tray menu).
+	pin_button.visible = not (compact and size.x < 470.0 * scale)
+	side_panel.custom_minimum_size.x = 380.0 * scale
+	var buy_home: Control = tab_row if compact else shop_head
+	if buy_mode_button.get_parent() != buy_home:
+		buy_mode_button.get_parent().remove_child(buy_mode_button)
+		buy_home.add_child(buy_mode_button)
+	var home: Control = shop_scroll if compact else (side_scroll if wide else shop_full_scroll)
+	if shop_box.get_parent() != home:
+		shop_box.get_parent().remove_child(shop_box)
+		home.add_child(shop_box)
+	if not compact:
 		shop_popup.visible = false
-	shop_full_scroll.visible = not compact
+	shop_full_scroll.visible = not compact and not wide
+	side_panel.visible = wide
+	_style_for_size(compact, scale)
+	if changed:
+		_refresh.call_deferred()
 
 
 # Small windows: tighter margins and buttons, smaller status text.
 func _style_for_size(small: bool, scale: float) -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		outer_margin.add_theme_constant_override("margin_" + side, 4 if small else 8)
-	main_vb.add_theme_constant_override("separation", 3 if small else 6)
-	shop_button.text = "[shop]" if small else "[ shop ]"
-	settings_button.text = "[=]" if small else "[ = ]"
-	help_button.text = "[?]" if small else "[ ? ]"
-	undo_button.text = "[undo]" if small else "[ undo sell ]"
+	for c in [main_vb, left_vb, body]:
+		c.add_theme_constant_override("separation", 3 if small else 6)
+	undo_button.text = "undo" if small else "undo sell"
 	fish_section_label.visible = not small
 	food_label.visible = not small
-	fish_list_button.text = "List (L)" if small else "Fish list (L)"
-	fishdex_button.text = "Dex (D)" if small else "Fishdex (D)"
-	for b in [shop_button, pin_button, help_button, settings_button, min_button, close_button, undo_button]:
-		for state in _compact_btn:
-			if small:
-				b.add_theme_stylebox_override(state, _compact_btn[state])
-			else:
-				b.remove_theme_stylebox_override(state)
+	fishdex_button.visible = not small
+	money_label.add_theme_font_size_override("font_size", int(round((16.0 if small else 20.0) * scale)))
+	rate_label.add_theme_font_size_override("font_size", int(round((13.0 if small else 15.0) * scale)))
+	for l in [goal_label, goal_left_label, stats_label]:
+		l.add_theme_font_size_override("font_size", int(round(13.0 * scale)))
+	goal_bar.custom_minimum_size.x = 140.0 * scale
 	var small_font := int(round(13.0 * scale))
 	for l in [info_label, tip_label]:
 		if small:
@@ -1978,14 +2245,26 @@ func _style_for_size(small: bool, scale: float) -> void:
 		else:
 			l.remove_theme_font_size_override("font_size")
 	info_label.custom_minimum_size.y = 16 if small else 20
-	var shop_buttons: Array = fish_buttons + upgrade_buttons.values() + food_buttons.values() + treat_buttons.values() \
-		+ [medicine_button, fish_list_button, fishdex_button, food_button, pearl_button] + tab_buttons.values()
-	for b in shop_buttons:
+	# The top bar's buttons and the price buttons in rows are always tight;
+	# the rest only in small windows.
+	var tight: Array = [shop_button, pin_button, help_button, settings_button, min_button, close_button] + row_parts.keys()
+	var loose: Array = [undo_button, fish_list_button, fishdex_button, food_button, clean_button, pearl_button, buy_mode_button] + tab_buttons.values()
+	for b in tight + loose:
 		for state in _compact_btn:
-			if small:
+			if small or b in tight:
 				b.add_theme_stylebox_override(state, _compact_btn[state])
 			else:
 				b.remove_theme_stylebox_override(state)
+	var char_w: float = font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, theme.default_font_size).x
+	_row_style.content_margin_top = 1 if small else 3
+	_row_style.content_margin_bottom = 1 if small else 3
+	_row_hover.content_margin_top = _row_style.content_margin_top
+	_row_hover.content_margin_bottom = _row_style.content_margin_bottom
+	for b in row_parts:
+		var r: Dictionary = row_parts[b]
+		b.custom_minimum_size.x = ceil(11.0 * char_w)
+		r.icon.custom_minimum_size.x = ceil(r.icon_w * char_w)
+		r.sub.add_theme_font_size_override("font_size", int(round(13.0 * scale)))
 	_fit_popups()
 
 
@@ -1999,7 +2278,13 @@ func _fit_popups() -> void:
 	shop_scroll.custom_minimum_size.y = minf(shop_box.get_combined_minimum_size().y, room)
 	# Full layout: the shop never takes more than about 45% of the window,
 	# so the tank always keeps the bigger part.
-	shop_full_scroll.custom_minimum_size.y = minf(shop_box.get_combined_minimum_size().y, maxf(80.0, size.y * 0.45))
+	shop_full_scroll.custom_minimum_size.y = minf(shop_box.get_combined_minimum_size().y, maxf(80.0, size.y * 0.4))
+	# Rows side by side under a wide tank; one column in the sidebar and pop-up.
+	var cols := 1
+	if not compact and not wide:
+		cols = clampi(int((size.x - 16.0) / (250.0 * float(settings.values.ui_scale))), 1, 4)
+	for g in shop_grids:
+		g.columns = cols
 	info_card.max_width = size.x - 40.0
 	update_card.max_width = size.x - 40.0
 	fish_card.max_width = size.x - 40.0
@@ -2289,20 +2574,40 @@ func _refresh() -> void:
 	var rate_txt := "%.1f" % rate if rate < 100.0 else Data.fmt(rate)
 	var dirt_pct := int(round(tank.dirt_level() * 100.0))
 	tank.whale_ok = moves >= 1
-	stats_label.text = "~$%s/s   fish %d/%d%s%s%s%s" % [rate_txt, tank.room_used(), capacity(),
-		"   dirt %d%%" % dirt_pct if settings.values.dirt else "",
-		"   2xXP %s" % Data.fmt_time(tank.gourmet_time) if tank.gourmet_time > 0.0 else "",
-		"   gold %s" % Data.fmt_time(tank.golden_time) if tank.golden_time > 0.0 else "",
-		"   turtle %s" % Data.fmt_time(tank.blessing_time) if tank.blessing_time > 0.0 else ""]
+	rate_label.text = "+$%s/s" % rate_txt
+	var boosts := []
+	if tank.gourmet_time > 0.0:
+		boosts.append("2x XP %s" % Data.fmt_time(tank.gourmet_time))
+	if tank.golden_time > 0.0:
+		boosts.append("gold %s" % Data.fmt_time(tank.golden_time))
+	if tank.blessing_time > 0.0:
+		boosts.append("turtle %s" % Data.fmt_time(tank.blessing_time))
+	stats_label.text = "  ".join(boosts)
+	stats_label.visible = not compact and not boosts.is_empty()
 	tray.tooltip = "fishy   $%s   (~$%s/s)" % [Data.fmt(money), rate_txt]
 
 	var goal := _next_goal()
 	if goal.is_empty():
-		goal_label.text = ""
+		goal_label.text = "you can afford everything in the shop"
+		goal_left_label.text = ""
+		goal_bar.visible = false
+		goal_line.value = 1.0
+		goal_line.tooltip_text = "You can afford everything in the shop."
 	else:
-		var filled := int(clampf(money / goal.cost, 0.0, 1.0) * 10.0)
-		goal_label.text = "next: %s [%s%s] $%s" % [goal.name, "#".repeat(filled), "-".repeat(10 - filled),
-			Data.fmt(goal.cost - money)]
+		var part := clampf(money / goal.cost, 0.0, 1.0)
+		goal_label.text = "next: " + goal.name
+		goal_left_label.text = "$%s to go" % Data.fmt(goal.cost - money)
+		goal_bar.visible = true
+		goal_bar.value = part
+		goal_line.value = part
+		goal_line.tooltip_text = "Next: %s, $%s to go.\n%s" % [goal.name, Data.fmt(goal.cost - money), GOAL_TIP]
+	var room: int = tank.room_used()
+	fish_list_button.text = ("%d/%d" if compact else "fish %d/%d") % [room, capacity()]
+	if room >= capacity():
+		fish_list_button.add_theme_color_override("font_color", Color("d9a35f"))
+	else:
+		fish_list_button.remove_theme_color_override("font_color")
+	fishdex_button.text = "fishdex %d/%d" % [dex_count(), dex_total()]
 
 	var f = tank.hovered
 	var warning := _dirt_warning()
@@ -2343,10 +2648,9 @@ func _refresh() -> void:
 		info_label.add_theme_color_override("font_color",
 			Color("ff7a7a") if tank.dirt_level() >= Data.FILTHY_AT or tank.death_countdown() >= 0.0 else Color("ffcf5c"))
 	elif compact:
-		# Small windows have no stats in the top bar, so show them here.
-		info_label.text = "fish %d/%d  ~$%s/s%s" % [tank.room_used(), capacity(), rate_txt,
-			"" if goal.is_empty() else "  next: %s $%s" % [goal.name, Data.fmt(goal.cost - money)]]
-		info_label.add_theme_color_override("font_color", Color("6f97b3"))
+		# Small windows have no goal in the top bar (just the line), so say it here.
+		info_label.text = "" if goal.is_empty() else "next: %s  $%s" % [goal.name, Data.fmt(goal.cost - money)]
+		info_label.add_theme_color_override("font_color", Color("a9c6da"))
 	else:
 		info_label.text = ""
 	# Whatever doesn't fit gets "..."; hover the line to read all of it.
@@ -2354,9 +2658,9 @@ func _refresh() -> void:
 	undo_button.visible = _undo_time > 0.0 and not _undo.is_empty()
 	clean_button.visible = settings.values.dirt and (tank.clean_mode or tank.dirt_level() >= 0.05)
 	if tank.clean_mode:
-		clean_button.text = "[done %d%%]" % dirt_pct if compact else "[ done ]"
+		clean_button.text = "done %d%%" % dirt_pct if compact else "done"
 	else:
-		clean_button.text = ("[ clean %d%% ]" if not compact else "[ %d%% ]") % dirt_pct
+		clean_button.text = ("clean %d%%" if not compact else "%d%%") % dirt_pct
 	if tank.dirt_level() >= Data.SICK_AT and not tank.clean_mode:
 		clean_button.add_theme_color_override("font_color", Color("ffcf5c") if tank.dirt_level() < Data.FILTHY_AT else Color("ff7a7a"))
 	else:
@@ -2443,7 +2747,8 @@ func _refresh_shop(rate: float) -> void:
 		var b: Button = fish_buttons[j]
 		var i: int = Data.SHOP_ORDER[j]
 		var sp: Dictionary = Data.SPECIES[i]
-		var cost := fish_cost(i)
+		var plan := _fish_bulk(i)
+		var cost: float = plan[1]
 		var pos := Data.CHAIN.find(i)
 		if pos < 0:
 			b.visible = _species_known(i) and (settings.values.dirt or not sp.get("cleaner", false))
@@ -2453,7 +2758,7 @@ func _refresh_shop(rate: float) -> void:
 			# shows how many moves it takes.
 			b.visible = moves >= need or (moves > 0 and need == _next_prestige_fish_moves())
 			if moves < need:
-				b.text = ("??? %d moves" if compact else "???  after %d moves") % need
+				_set_row(b, "?", Color("8aa8bf"), "???", "comes after %d moves" % need, "%d moves" % need, true)
 				b.tooltip_text = "A new kind of fish, only for tanks you've moved to %d times (O)." % need
 				b.disabled = true
 				_mark_affordable(b)
@@ -2463,16 +2768,22 @@ func _refresh_shop(rate: float) -> void:
 		if pos >= 0:
 			b.visible = pos <= unlocked + 1    # only the next fish to discover shows as ???
 		if pos > unlocked:
-			b.text = ("??? $" if compact else "???  $") + Data.fmt(cost)
-			b.tooltip_text = "Buy the previous fish to discover this one."
+			var prev: String = Data.SPECIES[Data.CHAIN[pos - 1]].name
+			_set_row(b, "?", Color("8aa8bf"), "???", "buy a %s to discover" % prev, "$" + Data.fmt(cost), true)
+			b.tooltip_text = "Buy a %s to discover this one." % prev
 			b.disabled = true
 		else:
-			b.text = "%s $%s" % [sp.icon, Data.fmt(cost)] if compact else "%s  %s  $%s" % [sp.icon, sp.name, Data.fmt(cost)]
 			var coin: float = max(1.0, round(float(sp.value) * coin_mult()))
+			var own := owned(i)
+			var title: String = sp.name
+			if not wide and own > 0:
+				title = "%s x%d" % [sp.name, own]
+			_set_row(b, sp.icon, sp.color, title, "x%d \u00b7 $%s/s each" % [own, _fmt_rate(coin / float(sp.interval))],
+				_price_text(plan[0], plan[1]))
 			b.tooltip_text = "%s%s\nIncome  +$%s/s   (a $%s coin every %ss)%s\nYou own %d.%s" % [
 				sp.name, _key_text(i), _fmt_rate(coin / float(sp.interval)), Data.fmt(coin), str(sp.interval),
-				_species_note(i, "\n"), owned(i), "\nThe tank is full." if full else ""]
-			b.disabled = money < cost or full
+				_species_note(i, "\n"), own, "\nThe tank is full." if full else ""]
+			b.disabled = plan[0] == 0 or money < cost or full
 		_mark_affordable(b)
 
 	for key in upgrade_buttons:
@@ -2481,17 +2792,27 @@ func _refresh_shop(rate: float) -> void:
 		var lv: int = upgrades[key]
 		b.visible = true          # the checks below hide what doesn't apply
 		b.tooltip_text = _upgrade_tooltip(key, rate)
-		var label: String = u.short if compact else u.name
+		var label: String = u.short if compact else _plain_name(u.name)
+		var icon: String = UPGRADE_ICONS.get(key, "+")
+		var many := int(u.max) > 1
+		if not wide and many:
+			label += " %d" % lv
 		if lv >= int(u.max):
-			b.text = "%s  MAX" % label if not compact else "%s MAX" % label
+			_set_row(b, icon, Color("8aa8bf"), label, "maxed", "MAX")
 			b.disabled = true
 		else:
-			var cost := Data.upgrade_cost(key, lv)
-			var lv_txt := "" if int(u.max) == 1 else ((" %d" if compact else "  lv%d") % lv)
-			b.text = ("%s%s $%s" if compact else "%s%s  $%s") % [label, lv_txt, Data.fmt(cost)]
-			b.disabled = money < cost
+			var plan := _upgrade_bulk(key)
+			var sub := "level %d of %d" % [lv, int(u.max)] if many else ""
+			if key in ["minerals", "weed", "castle", "reef"]:
+				var after := upgrades.duplicate()
+				after[key] = lv + 1
+				var gain := rate * (coin_mult(after) / coin_mult() - 1.0)
+				sub += ("" if sub == "" else " \u00b7 ") + "+$%s/s" % _fmt_rate(gain)
+			_set_row(b, icon, Color("7fb8d9"), label, sub, _price_text(plan[0], plan[1]))
+			b.disabled = plan[0] == 0 or money < plan[1]
 		_mark_affordable(b)
-	medicine_button.text = ("Medicine %d $%s" if compact else "Fish Medicine (%d)  $%s") % [medicine, Data.fmt(medicine_cost())]
+	_set_row(medicine_button, "+", Color("ff8f8f"), "Medicine (%d)" % medicine if not wide else "Fish medicine",
+		"you have %d" % medicine, "$" + Data.fmt(medicine_cost()))
 	medicine_button.tooltip_text = "Revives a dead fish (within %d min) or cures a sick one.\nRight-click the fish to use it. You have %d." % [
 		int(Data.REVIVE_WINDOW / 60.0), medicine]
 	medicine_button.disabled = money < medicine_cost() or medicine >= MAX_MEDICINE
@@ -2518,6 +2839,8 @@ func _refresh_shop(rate: float) -> void:
 			maxed.append(String(Data.UPGRADES[key].short))
 	maxed_label.text = "Maxed: " + ", ".join(maxed)
 	maxed_label.visible = not maxed.is_empty()
+	medicine_button.visible = settings.values.dirt
+	_sync_rows()
 	for g in upgrade_groups:
 		var any := false
 		for c in g[1].get_children():
@@ -2527,8 +2850,12 @@ func _refresh_shop(rate: float) -> void:
 	var room: int = tank.room_used()
 	tank_full_label.text = ("Full (%d/%d): sell a fish or get Tank+" if compact else "The tank is full (%d/%d): sell a fish, or buy a Bigger tank in Upgrades.") % [room, capacity()]
 	tank_full_label.visible = room >= capacity()
+	buy_mode_button.text = "buy " + _buy_mode_text()
+	var buys := shop_tab == "fish" or shop_tab == "upgrades"
+	buy_mode_button.visible = buys
+	fish_section_label.text = "Keys 1-9 and 0 buy fish." if shop_tab == "fish" else "Shift-click: buy max."
+	shop_head.visible = buys and not compact
 	_refresh_tabs()
-	medicine_button.visible = settings.values.dirt
 
 
 func _refresh_food() -> void:
@@ -2542,10 +2869,8 @@ func _refresh_food() -> void:
 		var have := int(tank.food_stock.get(k, 0))
 		var n := mini(int(fd.pack), cap - have)
 		var each := food_price(k)
-		if compact:
-			b.text = "%s x%d $%s" % [fd.glyph, fd.pack, Data.fmt(each * fd.pack)]
-		else:
-			b.text = "%s %s x%d  $%s" % [fd.glyph, fd.name, fd.pack, Data.fmt(each * fd.pack)]
+		_set_row(b, fd.glyph, fd.color, "%s (%d)" % [fd.name, have] if not wide else "%s x%d" % [fd.name, fd.pack],
+			"%d in stock, for %s" % [have, _eaters_of(k)], "$" + Data.fmt(each * fd.pack))
 		b.tooltip_text = "%s %s: the only food %s eat.\nA pack of %d, $%s each.\nIn stock: %d / %d%s" % [
 			fd.name, fd.glyph, _eaters_of(k), fd.pack, Data.fmt(each), have, cap,
 			"\nFull: a Food hopper stores more." if n <= 0 else ""]
@@ -2556,11 +2881,15 @@ func _refresh_food() -> void:
 		var b: Button = treat_buttons[t]
 		b.visible = any
 		if t == "gourmet":
-			b.text = ("Gourmet $%s" if compact else "Gourmet treat (2x XP)  $%s") % Data.fmt(tp)
+			_set_row(b, "&", Color("e8c26a"), "Gourmet" if compact else "Gourmet treat",
+				("2x XP, %s left" % Data.fmt_time(tank.gourmet_time)) if tank.gourmet_time > 0.0 else "2x XP for %d min" % int(Data.GOURMET_TIME / 60.0),
+				"$" + Data.fmt(tp))
 			b.tooltip_text = "Double XP from food and pats for %d minutes.%s" % [int(Data.GOURMET_TIME / 60.0),
 				"\nActive: %s left." % Data.fmt_time(tank.gourmet_time) if tank.gourmet_time > 0.0 else ""]
 		else:
-			b.text = ("Golden $%s" if compact else "Golden flakes (x%s coins)  $%s") % ([Data.fmt(tp)] if compact else [str(Data.GOLDEN_BONUS), Data.fmt(tp)])
+			_set_row(b, "$", Color("ffd84d"), "Golden" if compact else "Golden flakes",
+				("coins x%s, %s left" % [str(Data.GOLDEN_BONUS), Data.fmt_time(tank.golden_time)]) if tank.golden_time > 0.0 else "coins x%s for %d min" % [str(Data.GOLDEN_BONUS), int(Data.GOLDEN_TIME / 60.0)],
+				"$" + Data.fmt(tp))
 			b.tooltip_text = "Coins are worth x%s for %d minutes.%s" % [str(Data.GOLDEN_BONUS), int(Data.GOLDEN_TIME / 60.0),
 				"\nActive: %s left." % Data.fmt_time(tank.golden_time) if tank.golden_time > 0.0 else ""]
 		b.disabled = money < tp
@@ -2576,7 +2905,7 @@ func _refresh_food() -> void:
 			if food_seen.has(k):
 				parts.append("%s%d" % [Data.FOODS[k].glyph, int(tank.food_stock.get(k, 0))])
 		var choice: String = "auto" if tank.food_choice == "auto" else String(Data.FOODS[tank.food_choice].glyph)
-		food_button.text = ("[%s %s]" if compact else "[ food: %s   %s ]") % [choice, " ".join(parts)]
+		food_button.text = ("%s %s" if compact else "food: %s  %s") % [choice, " ".join(parts)]
 
 
 func _upgrade_tooltip(key: String, rate: float) -> String:
@@ -2635,16 +2964,19 @@ func _fmt_rate(r: float) -> String:
 
 # In the pop-up shop every style keeps the tight padding.
 func _mark_affordable(b: Button) -> void:
+	var tight := compact or row_parts.has(b)
 	if b.disabled:
 		for state in ["normal", "hover"]:
-			if compact:
+			if tight:
 				b.add_theme_stylebox_override(state, _compact_btn[state])
 			else:
 				b.remove_theme_stylebox_override(state)
 		b.remove_theme_color_override("font_color")
 	else:
-		b.add_theme_stylebox_override("normal", _afford_tight.normal if compact else _afford_normal)
-		b.add_theme_stylebox_override("hover", _afford_tight.hover if compact else _afford_hover)
+		if row_parts.has(b) and not b.text.begins_with(">"):
+			b.text = "> " + b.text
+		b.add_theme_stylebox_override("normal", _afford_tight.normal if tight else _afford_normal)
+		b.add_theme_stylebox_override("hover", _afford_tight.hover if tight else _afford_hover)
 		b.add_theme_color_override("font_color", Color("b8ffd6"))
 
 
