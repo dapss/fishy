@@ -2058,10 +2058,23 @@ func _check_tips() -> void:
 		if text != "":
 			tips_seen[id] = true
 			tip_label.text = text
-			tip_label.custom_minimum_size.x = min(520.0, size.x - (36.0 if compact else 80.0))
-			tip_box.visible = true
+			_show_tip()
 			_tip_time = 10.0
 			return
+
+
+# The bubble's label wraps by its width, and containers lay out a frame late,
+# so a fresh bubble would flash one letter per line. Size the label first and
+# keep the bubble invisible until the layout has settled.
+func _show_tip() -> void:
+	var w: float = min(520.0, size.x - (36.0 if compact else 80.0))
+	tip_label.custom_minimum_size.x = w
+	tip_label.size.x = w
+	tip_box.modulate.a = 0.0
+	tip_box.visible = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	tip_box.modulate.a = 1.0
 
 
 func _tip_text(id: String) -> String:
