@@ -26,6 +26,7 @@ DefaultDirName={localappdata}\Programs\fishy
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 DisableReadyPage=yes
+SetupIconFile=..\icon.ico
 UninstallDisplayIcon={app}\fishy.exe
 UninstallDisplayName=fishy
 OutputDir=..\build
