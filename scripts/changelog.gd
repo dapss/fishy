@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES := [
 	{
+		"version": "0.7.1",
+		"notes": [
+			"Fixed: tips flashed one letter per line for a moment, and could hide behind open cards.",
+			"Fixed: the goal bar could point at upgrades not in the shop yet.",
+			"Fixed: Esc closes open cards before leaving cleaning mode, and no longer opens settings over the update card.",
+			"Fixed: wrong prices on locked fish in x10 mode and on part-full food packs, and prices flickering while resizing.",
+		],
+	},
+	{
 		"version": "0.7.0",
 		"notes": [
 			"A new look: money and a goal bar up top, your tools under the tank, and in big windows the shop is a sidebar.",

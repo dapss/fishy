@@ -1,10 +1,10 @@
-fishy  ><'>   v0.7.0
+fishy  ><'>   v0.7.1
 ====================
 
 An ASCII fish tank idle game for Windows.
 
 HOW TO INSTALL
-  Easiest: run fishy-setup-v0.7.0.exe. It installs just for you (no admin
+  Easiest: run fishy-setup-v0.7.1.exe. It installs just for you (no admin
   needed) and adds fishy to the Start menu. Uninstall it from
   Settings > Apps like any other program.
 
