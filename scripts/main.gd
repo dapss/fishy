@@ -323,9 +323,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k: int = event.keycode
 	var handled := true
 	if k == KEY_ESCAPE:
-		if tank.clean_mode and not (help_card.visible or fish_list.visible or fish_card.visible or info_card.visible or settings_panel.visible):
-			_toggle_clean()
-		elif help_card.visible:
+		if help_card.visible:
 			help_card.hide()
 		elif fish_list.visible:
 			fish_list.hide()
@@ -337,6 +335,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			fish_card.close()
 		elif info_card.visible:
 			info_card.hide()
+		elif update_card.visible:
+			update_card.dismiss()
+		elif settings_panel.visible:
+			_toggle_settings()
+		elif tank.clean_mode:
+			_toggle_clean()
 		elif shop_popup.visible:
 			shop_popup.visible = false
 		else:
@@ -1181,6 +1185,20 @@ func _on_money(amount: float, coins: int, by_snail: bool) -> void:
 
 
 # What to save up for: the cheapest thing in the shop you can't afford yet.
+# Whether an upgrade is in the shop yet (some wait for a setting or a fish).
+func _upgrade_shown(key: String) -> bool:
+	match key:
+		"sponge", "filter", "uv":
+			return settings.values.dirt
+		"hatchery":
+			return Data.CHAIN.find(Data.SHARK) <= unlocked or upgrades.hatchery > 0
+		"reef":
+			return Data.CHAIN.find(4) <= unlocked or upgrades.reef > 0 or moves > 0
+		"diver":
+			return _pearls_known()
+	return true
+
+
 func _next_goal() -> Dictionary:
 	var best := {}
 	if tank.room_used() < capacity():
@@ -1192,7 +1210,7 @@ func _next_goal() -> Dictionary:
 			if c > money and (best.is_empty() or c < best.cost):
 				best = {"name": Data.SPECIES[i].name, "cost": c}
 	for key in Data.UPGRADES:
-		if upgrades[key] < int(Data.UPGRADES[key].max):
+		if upgrades[key] < int(Data.UPGRADES[key].max) and _upgrade_shown(key):
 			var c := Data.upgrade_cost(key, upgrades[key])
 			if c > money and (best.is_empty() or c < best.cost):
 				best = {"name": String(Data.UPGRADES[key].name).split(" ")[0], "cost": c}
@@ -2049,7 +2067,7 @@ func _toggle_fish_list() -> void:
 
 
 func _check_tips() -> void:
-	if tip_box.visible or _tip_cooldown > 0.0 or settings_panel.visible or info_card.visible or help_card.visible or fish_list.visible or update_card.visible:
+	if tip_box.visible or _tip_cooldown > 0.0 or settings_panel.visible or info_card.visible or help_card.visible or fish_list.visible or update_card.visible 			or fish_card.visible or pearl_card.visible or fishdex_card.visible:
 		return
 	for id in TIP_ORDER:
 		if tips_seen.has(id):
@@ -2782,7 +2800,7 @@ func _refresh_shop(rate: float) -> void:
 			b.visible = pos <= unlocked + 1    # only the next fish to discover shows as ???
 		if pos > unlocked:
 			var prev: String = Data.SPECIES[Data.CHAIN[pos - 1]].name
-			_set_row(b, "?", Color("8aa8bf"), "???", "buy a %s to discover" % prev, "$" + Data.fmt(cost), true)
+			_set_row(b, "?", Color("8aa8bf"), "???", "buy a %s to discover" % prev, "$" + Data.fmt(fish_cost(i)), true)
 			b.tooltip_text = "Buy a %s to discover this one." % prev
 			b.disabled = true
 		else:
@@ -2831,11 +2849,8 @@ func _refresh_shop(rate: float) -> void:
 	medicine_button.disabled = money < medicine_cost() or medicine >= MAX_MEDICINE
 	_mark_affordable(medicine_button)
 	_refresh_food()
-	for key in ["sponge", "filter", "uv"]:
-		upgrade_buttons[key].visible = settings.values.dirt
-	upgrade_buttons.hatchery.visible = Data.CHAIN.find(Data.SHARK) <= unlocked or upgrades.hatchery > 0
-	upgrade_buttons.reef.visible = Data.CHAIN.find(4) <= unlocked or upgrades.reef > 0 or moves > 0
-	upgrade_buttons.diver.visible = _pearls_known()
+	for key in ["sponge", "filter", "uv", "hatchery", "reef", "diver"]:
+		upgrade_buttons[key].visible = _upgrade_shown(key)
 	pearl_button.visible = _pearls_known()
 	var gain := Data.pearls_for(run_earned, upgrades.diver)
 	pearl_button.text = "Open pearls (O)"
@@ -2883,7 +2898,7 @@ func _refresh_food() -> void:
 		var n := mini(int(fd.pack), cap - have)
 		var each := food_price(k)
 		_set_row(b, fd.glyph, fd.color, "%s (%d)" % [fd.name, have] if not wide else "%s x%d" % [fd.name, fd.pack],
-			"%d in stock, for %s" % [have, _eaters_of(k)], "$" + Data.fmt(each * fd.pack))
+			"%d in stock, for %s" % [have, _eaters_of(k)], "$" + Data.fmt(each * (n if n > 0 else int(fd.pack))))
 		b.tooltip_text = "%s %s: the only food %s eat.\nA pack of %d, $%s each.\nIn stock: %d / %d%s" % [
 			fd.name, fd.glyph, _eaters_of(k), fd.pack, Data.fmt(each), have, cap,
 			"\nFull: a Food hopper stores more." if n <= 0 else ""]

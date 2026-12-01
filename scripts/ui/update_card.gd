@@ -61,9 +61,7 @@ func _ready() -> void:
 	_later = Button.new()
 	_later.text = "Later"
 	_later.focus_mode = Control.FOCUS_NONE
-	_later.pressed.connect(func():
-		hide()
-		later_pressed.emit())
+	_later.pressed.connect(dismiss)
 	row.add_child(_later)
 	_update = Button.new()
 	_update.focus_mode = Control.FOCUS_NONE
@@ -118,6 +116,14 @@ func set_failed(reason: String) -> void:
 	_update.disabled = false
 	_later.disabled = false
 	_update.text = "Try again"
+
+
+# Same as "Later" (Esc). Does nothing while an update is downloading.
+func dismiss() -> void:
+	if _later.disabled:
+		return
+	hide()
+	later_pressed.emit()
 
 
 func _on_update() -> void:
