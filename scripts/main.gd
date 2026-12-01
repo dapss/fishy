@@ -2286,6 +2286,11 @@ func _style_for_size(small: bool, scale: float) -> void:
 				b.add_theme_stylebox_override(state, _compact_btn[state])
 			else:
 				b.remove_theme_stylebox_override(state)
+	# That reset the green "you can afford it" look; put it back right away,
+	# or prices flicker while the window is being resized.
+	for rb in row_parts:
+		_mark_affordable(rb)
+	_refresh_tabs()
 	var char_w: float = font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, theme.default_font_size).x
 	_row_style.content_margin_top = 1 if small else 3
 	_row_style.content_margin_bottom = 1 if small else 3
