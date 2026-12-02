@@ -5,6 +5,14 @@ extends RefCounted
 
 const ENTRIES := [
 	{
+		"version": "0.8.0",
+		"notes": [
+			"A new modern look: rounded cards and buttons, clearer text, and prices you can afford shown as green pills.",
+			"A new icon: a tiny pixel tank, on the window, taskbar, tray and installer.",
+			"fishy now starts on a dark screen instead of the Godot logo.",
+		],
+	},
+	{
 		"version": "0.7.1",
 		"notes": [
 			"Fixed: tips flashed one letter per line for a moment, and could hide behind open cards.",
