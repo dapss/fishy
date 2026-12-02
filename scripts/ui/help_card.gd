@@ -19,7 +19,7 @@ const SECTIONS := [
 		"Fishdex (D): every fish you buy might be a rare color: albino, golden, midnight (only bought at night) or, very rarely, rainbow. Rare fish earn more, and every fish and color you find adds +0.5% coins forever.",
 		"Seasons follow your calendar: snow in winter, petals in spring, sun in summer, leaves in autumn, and a few holidays.",
 		"Day and night follow your clock. At night the Guppy, Classic, Angel and Betta doze near the bottom (slower coins, slower hunger; food wakes them), and the Jellyfish, Octopus and Anglerfish earn more.",
-		"Pearls (O): once a tank has earned $1B, you can move to a new tank. You start over, but get pearls (more the more the tank earned) to spend on perks that last forever. Named Guppies, Axolotls, Classics and Angels can come along. Some fish only come to tanks you've moved to.",
+		"Pearls (O): once a tank has earned $1B, you can move to a new tank. You start over, but get pearls (more the more the tank earned) to spend on perks that last forever. Named fish can come along in your travel bag: big fish take 2 or 3 slots, and Old friends makes the bag bigger. Some fish only come to tanks you've moved to.",
 		"The glass gets dirty over time. Dirty water earns less, then makes fish sick ( ~ ), then costs them levels. Left fully covered, fish start to die.",
 		"Clean mode (W): hold the left button and scrub. Slow strokes clean best, fast ones just smear. A grimy sponge cleans badly: right-click to rinse it. Scrub it spotless for +25% coins for a while.",
 		"A dead fish can be revived with Fish Medicine within 5 minutes of play (clean the tank first), or flushed. Medicine also cures sick fish. Algae eater fish graze grime off the glass; a filter and a UV lamp slow it down.",

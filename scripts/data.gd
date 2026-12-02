@@ -648,9 +648,16 @@ const SHARK_MEAL_SECONDS := 180.0         # a shark eats a guppy about this ofte
 # pearls, which buy perks that last forever.
 # pearls = floor(sqrt(coins earned this run / PEARL_UNIT)) * (1 + 10% per Pearl diver)
 const PEARL_UNIT := 1000000000.0
-# Only small fish fit in the travel bag (keeps a new tank from starting
-# with a shark in it).
-const KEEPABLE := [0, 1, 2, 3]
+# The travel bag: any named fish can come along when you move, but big fish
+# take more room. The bag holds 1 slot, plus 1 per Old friends level.
+# Fish not listed here take 1 slot.
+const BAG_WEIGHT := {
+	4: 2, 8: 2, 9: 2, 13: 2,          # Puffer, Betta, Stingray, the secret fish
+	5: 3, 7: 3, 10: 3, 11: 3, 12: 3,  # Shark, Jellyfish, Seahorse, Octopus, Anglerfish
+}
+
+static func bag_weight(species: int) -> int:
+	return int(BAG_WEIGHT.get(species, 1))
 
 # key -> data. "costs" lists the price of each level in pearls; with "step"
 # instead, a level costs base + step * level and it goes up to "max".
@@ -662,7 +669,7 @@ const PERKS := {
 	"learn": {"name": "Quick learners", "costs": [3, 6, 9, 12],
 		"desc": "Fish level up 25% faster per level."},
 	"friends": {"name": "Old friends", "costs": [3, 6, 12, 24],
-		"desc": "Bring one more named fish along when you move."},
+		"desc": "One more slot in the travel bag when you move (big fish take 2 or 3)."},
 	"room": {"name": "Roomy tank", "costs": [5, 10, 20, 40],
 		"desc": "Room for 2 more fish, in every tank."},
 	"habits": {"name": "Old habits", "costs": [3, 6, 12],

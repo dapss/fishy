@@ -842,7 +842,7 @@ func _perk_effect(key: String, lv: int) -> String:
 		"learn":
 			return "levels +%d%% faster" % (25 * lv)
 		"friends":
-			return "bring %d fish" % (1 + lv)
+			return "bag of %d" % (1 + lv)
 		"room":
 			return "+%d room" % (2 * lv)
 		"habits":
@@ -881,9 +881,11 @@ func _refresh_pearls() -> void:
 	move_text += "\nYou keep pearls, perks and stats. Coins, fish, upgrades, food and grime start over."
 	var cands := []
 	for f in tank.fishes:
-		if f.dead or f.fry or f.nickname == "" or not Data.KEEPABLE.has(f.species):
+		if f.dead or f.fry or f.nickname == "":
 			continue
-		cands.append({"fish": f, "text": "%s  lv%d" % [fish_title(f), f.level], "color": Data.SPECIES[f.species].color})
+		var w := Data.bag_weight(f.species)
+		cands.append({"fish": f, "weight": w, "color": Data.SPECIES[f.species].color,
+			"text": "%s  lv%d%s" % [fish_title(f), f.level, "" if w == 1 else "  (%d slots)" % w]})
 	pearl_card.update({
 		"title": "%d pearls" % pearls,
 		"summary": "Pearls buy perks that last in every tank. You get them by moving to a new tank: the more this tank earned, the more pearls.%s" % (
@@ -892,10 +894,10 @@ func _refresh_pearls() -> void:
 		"move_text": move_text,
 		"can_move": gain > 0,
 		"move_button": "Move to a new tank  (+%d pearls)" % gain if gain > 0 else "Not enough earned yet",
-		"keep_text": "Bring along (%d of %d): named Guppies, Axolotls, Classics and Angels can come.",
-		"keep_text_none": "Name a Guppy, Axolotl, Classic or Angel (right-click it) to bring it along.",
+		"keep_text": "Travel bag (%d/%d slots): any named fish can come. Big fish take 2 or 3 slots.",
+		"keep_text_none": "Name a fish (right-click it) to bring it along.",
 		"candidates": cands,
-		"max_keep": 1 + int(perks.friends),
+		"max_keep": bag_size(),
 	})
 
 
@@ -915,6 +917,11 @@ func _buy_perk(key: String) -> void:
 	_refresh()
 
 
+# Slots in the travel bag (see Data.BAG_WEIGHT).
+func bag_size() -> int:
+	return 1 + int(perks.friends)
+
+
 func _move_tank(kept: Array) -> void:
 	var gain := Data.pearls_for(run_earned, upgrades.diver)
 	if gain <= 0:
@@ -922,10 +929,11 @@ func _move_tank(kept: Array) -> void:
 	_save_game()
 	_backup_save("before-move")
 	var bring := []
+	var room := bag_size()
 	for f in kept:
-		if tank.fishes.has(f) and not f.dead and not f.fry and f.nickname != "" and Data.KEEPABLE.has(f.species):
+		if tank.fishes.has(f) and not f.dead and not f.fry and f.nickname != "" and Data.bag_weight(f.species) <= room:
+			room -= Data.bag_weight(f.species)
 			bring.append({"s": f.species, "lv": f.level, "xp": f.xp, "n": f.nickname, "v": f.variant})
-	bring = bring.slice(0, 1 + int(perks.friends))
 	var food: Dictionary = tank.food_stock.duplicate()
 	pearls += gain
 	moves += 1
@@ -952,17 +960,18 @@ func _move_tank(kept: Array) -> void:
 		var f = tank.add_fish(int(b.s), int(b.lv), int(b.xp), 0.2, true)
 		f.nickname = b.n
 		f.variant = b.v
+		_introduce_food(f.species)   # a free pack, and its food shows in the shop
+		# Only small fish open up the shop; big ones would skip the early game.
 		var pos := Data.CHAIN.find(f.species)
-		if pos >= 0:
+		if pos >= 0 and Data.bag_weight(f.species) == 1:
 			unlocked = maxi(unlocked, mini(pos + 1, Data.CHAIN.size() - 1))
-	if bring.is_empty():
-		tank.add_fish(0, 0, 0, 0.3, true)
+	tank.add_fish(0, 0, 0, 0.3, true)   # a starter guppy is always waiting
 	pearl_card.hide()
 	audio.play("level")
 	_save_game()
 	var names := ", ".join(bring.map(func(b): return b.n))
 	_queue_card("A new tank!", "You moved to a new tank and got %d pearls (%d now).\n%s\nSpend pearls on perks with O." % [
-		gain, pearls, ("%s came along." % names) if names != "" else "A guppy is waiting for you."])
+		gain, pearls, ("%s came along, and a guppy is waiting." % names) if names != "" else "A guppy is waiting for you."])
 	_refresh()
 
 

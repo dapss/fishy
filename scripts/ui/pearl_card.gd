@@ -20,7 +20,8 @@ var _move_button: Button
 var _confirm := false            # the move button was clicked once
 var _can_move := false
 var kept: Array = []             # fish picked to come along
-var max_keep := 1
+var max_keep := 1                # slots in the travel bag
+var _weights := {}               # fish -> slots it takes
 
 
 func _ready() -> void:
@@ -118,7 +119,7 @@ func _button() -> Button:
 
 
 # state: {title, summary, perks: [{key, text, tooltip, disabled}],
-#         move_text, can_move, keep_text, candidates: [{fish, text, color}], max_keep}
+#         move_text, can_move, keep_text, candidates: [{fish, text, color, weight}], max_keep}
 func update(state: Dictionary) -> void:
 	_title.text = state.title
 	_summary.text = state.summary
@@ -141,9 +142,12 @@ func update(state: Dictionary) -> void:
 	# Forget picks that aren't candidates any more (sold, died...).
 	var live := cands.map(func(c): return c.fish)
 	kept = kept.filter(func(f): return live.has(f))
-	while kept.size() > max_keep:
+	_weights.clear()
+	for c in cands:
+		_weights[c.fish] = int(c.get("weight", 1))
+	while _used() > max_keep:
 		kept.pop_back()
-	_keep_label.text = state.keep_text % [kept.size(), max_keep] if cands.size() > 0 else state.keep_text_none
+	_keep_label.text = state.keep_text % [_used(), max_keep] if cands.size() > 0 else state.keep_text_none
 	while _keep_buttons.size() < cands.size():
 		var b := _button()
 		var idx := _keep_buttons.size()
@@ -159,7 +163,10 @@ func update(state: Dictionary) -> void:
 		var f = cands[i].fish
 		_keep_fish.append(f)
 		var on := kept.has(f)
+		var fits := int(_weights.get(f, 1)) <= max_keep
 		b.text = ("[x] " if on else "[ ] ") + String(cands[i].text)
+		b.disabled = not fits and not on
+		b.tooltip_text = "" if fits else "Too big for your travel bag. Old friends makes it bigger."
 		var c: Color = cands[i].color
 		b.add_theme_color_override("font_color", c if on else c.darkened(0.25))
 		b.add_theme_color_override("font_hover_color", c.lightened(0.3))
@@ -172,15 +179,22 @@ func _toggle_keep(idx: int) -> void:
 	if idx >= _keep_fish.size():
 		return
 	var f = _keep_fish[idx]
+	var w := int(_weights.get(f, 1))
 	if kept.has(f):
 		kept.erase(f)
-	elif kept.size() < max_keep:
-		kept.append(f)
-	else:
-		# Full: swap out the oldest pick.
-		kept.pop_front()
+	elif w <= max_keep:
+		# Not enough room: take out the oldest picks until it fits.
+		while _used() + w > max_keep:
+			kept.pop_front()
 		kept.append(f)
 	_confirm = false
+
+
+func _used() -> int:
+	var n := 0
+	for f in kept:
+		n += int(_weights.get(f, 1))
+	return n
 
 
 func _on_move() -> void:

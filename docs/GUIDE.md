@@ -118,13 +118,13 @@ Pearls buy perks that last in every tank from then on:
 | Lucky water | 2, 4, 6, ... | +25% coin value per level, no limit |
 | Head start | 2, 5, 10, 20 | Start each tank with $515, $20K, $2M, then $200M |
 | Quick learners | 3, 6, 9, 12 | Fish level up 25% faster per level |
-| Old friends | 3, 6, 12, 24 | Bring one more named fish along per level |
+| Old friends | 3, 6, 12, 24 | One more slot in the travel bag per level |
 | Roomy tank | 5, 10, 20, 40 | Room for 2 more fish per level |
 | Old habits | 3, 6, 12 | New tanks start with a Snail and the Auto-feeder at this level |
 | Pantry | 4 | Keep your food stock when you move |
 | Keen eye | 4, 8, 16 | Rare colors are twice as likely per level |
 
-You keep pearls, perks, stats and settings, plus one named fish (more with Old friends). Only small fish fit in the move: a named Guppy, Axolotl, Classic or Angel, with its level. Everything else starts over: coins, the other fish, upgrades, food and grime. Your save is backed up before every move.
+You keep pearls, perks, stats and settings, plus named fish that fit in your travel bag, with their levels. The bag has 1 slot, plus 1 per Old friends level. Guppies, Axolotls, Classics, Angels and Algae eaters take 1 slot; the Puffer, Betta and Stingray take 2; the Shark, Jellyfish, Seahorse, Octopus and Anglerfish take 3. Only small fish open up the shop in the new tank, and a starter guppy is always waiting. Everything else starts over: coins, the other fish, upgrades, food and grime. Your save is backed up before every move.
 
 ## Fishdex and Rare Colors
 
