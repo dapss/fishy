@@ -79,9 +79,9 @@ func _ready() -> void:
 	_scroll.add_child(_content)
 
 	var title := Label.new()
-	title.text = "-- help --"
+	title.text = "Help"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("5fb3d9"))
+	title.theme_type_variation = "Title"
 	_content.add_child(title)
 
 	for section in SECTIONS:

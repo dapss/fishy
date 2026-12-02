@@ -69,7 +69,9 @@ var _save_predates_food := false         # true when the save predates bought fo
 
 var settings := Settings.new()
 var audio
-var font: SystemFont
+var font: SystemFont                # monospace: the tank and other ASCII art
+var ui_font: SystemFont             # everything else
+var ui_bold: SystemFont
 var tank
 var bg: ColorRect
 var top_bar: PanelContainer
@@ -193,9 +195,12 @@ var _tip_time := 0.0
 var _tip_cooldown := 3.0
 var _prev_volume := 60
 var _backup_t := 0.0
-var _afford_normal: StyleBoxFlat
-var _afford_hover: StyleBoxFlat
-var _afford_tight := {}            # the same, with compact padding
+var _pill_btn := {}                 # price buttons in shop rows
+var _afford_pill := {}              # the same, when you can afford it
+var _tabs := {}                     # "on" / "buy" / "off" tab pills
+var _ghost := {}                    # flat window buttons in the top bar
+var _ghost_close := {}
+var _icon_tile: StyleBoxFlat
 var _floating_labels: Array = []   # labels that need a backing when transparent
 var _section_labels: Array = []
 var _label_backing: StyleBoxFlat
@@ -212,6 +217,10 @@ func _ready() -> void:
 	stats = _default_stats()
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Cascadia Mono", "Consolas", "Lucida Console", "Courier New", "monospace"])
+	ui_font = SystemFont.new()
+	ui_font.font_names = PackedStringArray(["Segoe UI", "Inter", "Arial", "sans-serif"])
+	ui_bold = ui_font.duplicate()
+	ui_bold.font_weight = 600
 	theme = _build_theme()
 	audio = Audio.new()
 	add_child(audio)
@@ -643,7 +652,7 @@ func _refresh_fishdex() -> void:
 		vis.append({"name": String(Data.VISITORS[k].name).to_lower(), "found": visitors_seen.has(k)})
 	var n := dex_count()
 	fishdex_card.update({
-		"title": "-- fishdex --",
+		"title": "Fishdex",
 		"summary": "%d of %d found: +%s%% coins, forever." % [n, dex_total(), str(snappedf(n * Data.DEX_BONUS * 100.0, 0.1))],
 		"legend": "Dots: normal, albino, golden, midnight, rainbow. Every fish you buy might be a rare color; midnight ones only at night. Each find adds +0.5% coins.",
 		"compact": size.x < 460.0,
@@ -876,7 +885,7 @@ func _refresh_pearls() -> void:
 			continue
 		cands.append({"fish": f, "text": "%s  lv%d" % [fish_title(f), f.level], "color": Data.SPECIES[f.species].color})
 	pearl_card.update({
-		"title": "-- %d pearls --" % pearls,
+		"title": "%d pearls" % pearls,
 		"summary": "Pearls buy perks that last in every tank. You get them by moving to a new tank: the more this tank earned, the more pearls.%s" % (
 			"" if moves == 0 else " Moves so far: %d." % moves),
 		"perks": rows,
@@ -952,7 +961,7 @@ func _move_tank(kept: Array) -> void:
 	audio.play("level")
 	_save_game()
 	var names := ", ".join(bring.map(func(b): return b.n))
-	_queue_card("-- a new tank! --", "You moved to a new tank and got %d pearls (%d now).\n%s\nSpend pearls on perks with O." % [
+	_queue_card("A new tank!", "You moved to a new tank and got %d pearls (%d now).\n%s\nSpend pearls on perks with O." % [
 		gain, pearls, ("%s came along." % names) if names != "" else "A guppy is waiting for you."])
 	_refresh()
 
@@ -1221,26 +1230,30 @@ func _next_goal() -> Dictionary:
 
 func _build_theme() -> Theme:
 	var th := Theme.new()
-	th.default_font = font
+	th.default_font = ui_font
 	th.default_font_size = 15
+	# ASCII art (fish, food, the logo) keeps the monospace font; titles and
+	# the money count are bold.
+	th.set_type_variation("Mono", "Label")
+	th.set_font("font", "Mono", font)
+	th.set_type_variation("MonoButton", "Button")
+	th.set_font("font", "MonoButton", font)
+	th.set_type_variation("Heading", "Label")
+	th.set_font("font", "Heading", ui_bold)
+	th.set_color("font_color", "Heading", Color("a9c6da"))
+	th.set_type_variation("Title", "Label")
+	th.set_font("font", "Title", ui_bold)
+	th.set_font_size("font_size", "Title", 18)
+	th.set_color("font_color", "Title", Color("e6f2ff"))
 
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("0f1a2b")
-	normal.border_color = Color("2b5876")
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(0)
-	normal.content_margin_left = 10
-	normal.content_margin_right = 10
-	normal.content_margin_top = 4
-	normal.content_margin_bottom = 4
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("16283f")
-	hover.border_color = Color("5fb3d9")
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color("1f3a57")
-	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color("0a121e")
-	disabled.border_color = Color("1a2a3a")
+	var normal := _flat(Color("16283f"), 8)
+	normal.content_margin_left = 12
+	normal.content_margin_right = 12
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 5
+	var hover := _restyle(normal, Color("1f3a57"))
+	var pressed := _restyle(normal, Color("2a4d70"))
+	var disabled := _restyle(normal, Color("0e1828"))
 	for type in ["Button", "CheckButton", "OptionButton"]:
 		th.set_stylebox("normal", type, normal)
 		th.set_stylebox("hover", type, hover)
@@ -1248,90 +1261,133 @@ func _build_theme() -> Theme:
 		th.set_stylebox("hover_pressed", type, hover)
 		th.set_stylebox("disabled", type, disabled)
 		th.set_stylebox("focus", type, StyleBoxEmpty.new())
-		th.set_color("font_color", type, Color("bfe6ff"))
+		th.set_color("font_color", type, Color("e6f2ff"))
 		th.set_color("font_hover_color", type, Color("ffffff"))
 		th.set_color("font_pressed_color", type, Color("ffffff"))
 		th.set_color("font_hover_pressed_color", type, Color("ffffff"))
 		th.set_color("font_disabled_color", type, Color("8aa8bf"))
-	th.set_color("font_color", "Label", Color("9fc7e0"))
+	th.set_color("font_color", "Label", Color("b8d4e8"))
 
-	var edit := disabled.duplicate() as StyleBoxFlat
-	edit.border_color = Color("2b5876")
+	var edit := _flat(Color("0e1828"), 8)
+	edit.border_color = Color("24405c")
+	edit.set_border_width_all(1)
+	edit.content_margin_left = 10
+	edit.content_margin_right = 10
 	var edit_focus := edit.duplicate() as StyleBoxFlat
 	edit_focus.border_color = Color("5fb3d9")
 	th.set_stylebox("normal", "LineEdit", edit)
 	th.set_stylebox("focus", "LineEdit", edit_focus)
 	th.set_color("font_color", "LineEdit", Color("ffffff"))
-	th.set_color("font_placeholder_color", "LineEdit", Color("4a5d70"))
+	th.set_color("font_placeholder_color", "LineEdit", Color("6a8299"))
 	th.set_color("caret_color", "LineEdit", Color("5fb3d9"))
 
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("0b1322")
-	panel.border_color = Color("2b5876")
+	# Cards and pop-ups: rounded, with a faint edge so they stand off the tank.
+	var panel := _flat(Color("0b1322"), 12)
+	panel.border_color = Color("1e3550")
 	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(0)
-	panel.set_content_margin_all(14)
+	panel.set_content_margin_all(16)
 	th.set_stylebox("panel", "PanelContainer", panel)
-	th.set_stylebox("panel", "PopupMenu", panel)
-	th.set_stylebox("hover", "PopupMenu", hover)
-	th.set_color("font_color", "PopupMenu", Color("bfe6ff"))
+	var menu := _flat(Color("0f1a2b"), 8)
+	menu.border_color = Color("1e3550")
+	menu.set_border_width_all(1)
+	menu.set_content_margin_all(6)
+	th.set_stylebox("panel", "PopupMenu", menu)
+	th.set_stylebox("hover", "PopupMenu", _flat(Color("1f3a57"), 6))
+	th.set_color("font_color", "PopupMenu", Color("e6f2ff"))
 	th.set_color("font_hover_color", "PopupMenu", Color("ffffff"))
-	th.set_color("font_color", "TooltipLabel", Color("bfe6ff"))
-	th.set_stylebox("panel", "TooltipPanel", panel)
+	var tip := menu.duplicate() as StyleBoxFlat
+	tip.set_content_margin_all(8)
+	th.set_color("font_color", "TooltipLabel", Color("e6f2ff"))
+	th.set_stylebox("panel", "TooltipPanel", tip)
+	# Thin rounded scroll bars.
+	for sb in ["VScrollBar", "HScrollBar"]:
+		var track := StyleBoxEmpty.new()
+		track.set_content_margin_all(3)
+		th.set_stylebox("scroll", sb, track)
+		th.set_stylebox("scroll_focus", sb, track)
+		th.set_stylebox("grabber", sb, _flat(Color("2b4a68"), 4))
+		th.set_stylebox("grabber_highlight", sb, _flat(Color("3a6b8a"), 4))
+		th.set_stylebox("grabber_pressed", sb, _flat(Color("5fb3d9"), 4))
 
-	_label_backing = StyleBoxFlat.new()
-	_label_backing.bg_color = Color("0b1322")
-	_label_backing.set_corner_radius_all(0)
+	_label_backing = _flat(Color("0b1322"), 8)
 	_label_backing.content_margin_left = 8
 	_label_backing.content_margin_right = 8
 
-	# Buttons you can afford right now glow green.
-	_afford_normal = normal.duplicate() as StyleBoxFlat
-	_afford_normal.bg_color = Color("0f2a22")
-	_afford_normal.border_color = Color("5fdf9f")
-	_afford_hover = _afford_normal.duplicate() as StyleBoxFlat
-	_afford_hover.bg_color = Color("16402f")
-	_afford_hover.border_color = Color("7fffb0")
-
-	for state in ["normal", "hover"]:
-		var a := (_afford_normal if state == "normal" else _afford_hover).duplicate() as StyleBoxFlat
-		a.content_margin_left = 5
-		a.content_margin_right = 5
-		a.content_margin_top = 2
-		a.content_margin_bottom = 2
-		_afford_tight[state] = a
+	# Small buttons (tiny windows) and the pill-shaped prices in shop rows.
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var src: StyleBoxFlat = {"normal": normal, "hover": hover, "pressed": pressed, "disabled": disabled}[state]
 		var tight := src.duplicate() as StyleBoxFlat
-		tight.content_margin_left = 5
-		tight.content_margin_right = 5
-		tight.content_margin_top = 2
-		tight.content_margin_bottom = 2
+		tight.content_margin_left = 8
+		tight.content_margin_right = 8
+		tight.content_margin_top = 3
+		tight.content_margin_bottom = 3
 		_compact_btn[state] = tight
-	# The open shop tab.
-	_tab_on = normal.duplicate() as StyleBoxFlat
-	_tab_on.bg_color = Color("16324a")
-	_tab_on.border_color = Color("5fb3d9")
-	_tab_on.border_width_bottom = 2
-	_tab_on_tight = _tab_on.duplicate() as StyleBoxFlat
-	_tab_on_tight.content_margin_left = 5
-	_tab_on_tight.content_margin_right = 5
-	_tab_on_tight.content_margin_top = 2
-	_tab_on_tight.content_margin_bottom = 2
-	# Shop rows.
-	_row_style = StyleBoxFlat.new()
-	_row_style.bg_color = Color("0d1828")
-	_row_style.border_color = Color("1b3247")
-	_row_style.set_border_width_all(1)
-	_row_style.set_corner_radius_all(0)
-	_row_style.content_margin_left = 8
-	_row_style.content_margin_right = 4
-	_row_style.content_margin_top = 3
-	_row_style.content_margin_bottom = 3
-	_row_hover = _row_style.duplicate() as StyleBoxFlat
-	_row_hover.bg_color = Color("12233a")
-	_row_hover.border_color = Color("2b5876")
+		var pill := tight.duplicate() as StyleBoxFlat
+		pill.set_corner_radius_all(14)
+		pill.content_margin_left = 12
+		pill.content_margin_right = 12
+		_pill_btn[state] = pill
+	_pill_btn.disabled = _restyle(_pill_btn.normal, Color("16283f"))
+	# Prices you can afford right now: a solid green pill with dark text.
+	_afford_pill = {"normal": _restyle(_pill_btn.normal, Color("3fbf7f")),
+		"hover": _restyle(_pill_btn.normal, Color("5fdf9f")),
+		"pressed": _restyle(_pill_btn.normal, Color("2f9f68"))}
+	# The shop and settings tabs: pills. The open one is bright.
+	for kind in ["on", "buy", "off"]:
+		var c: Color = {"on": Color("e6f2ff"), "buy": Color("123b2a"), "off": Color("16283f")}[kind]
+		var hc: Color = {"on": Color("ffffff"), "buy": Color("19513a"), "off": Color("1f3a57")}[kind]
+		var t := _flat(c, 14)
+		t.content_margin_left = 12
+		t.content_margin_right = 12
+		t.content_margin_top = 4
+		t.content_margin_bottom = 4
+		var tt := t.duplicate() as StyleBoxFlat
+		tt.content_margin_left = 8
+		tt.content_margin_right = 8
+		tt.content_margin_top = 2
+		tt.content_margin_bottom = 2
+		_tabs[kind] = {"normal": t, "hover": _restyle(t, hc), "pressed": _restyle(t, hc),
+			"tight": {"normal": tt, "hover": _restyle(tt, hc), "pressed": _restyle(tt, hc)}}
+	_tab_on = _tabs.on.normal
+	_tab_on_tight = _tabs.on.tight.normal
+	# Window buttons in the top bar: flat until you point at them.
+	_ghost = {"normal": StyleBoxEmpty.new(), "hover": _flat(Color("1f3a57"), 8),
+		"pressed": _flat(Color("2a4d70"), 8), "disabled": StyleBoxEmpty.new()}
+	for k in _ghost:
+		(_ghost[k] as StyleBox).content_margin_left = 7
+		(_ghost[k] as StyleBox).content_margin_right = 7
+		(_ghost[k] as StyleBox).content_margin_top = 3
+		(_ghost[k] as StyleBox).content_margin_bottom = 3
+	_ghost_close = _ghost.duplicate()
+	_ghost_close.hover = _restyle(_ghost.hover, Color("8a2a35"))
+	_ghost_close.pressed = _restyle(_ghost.hover, Color("a83240"))
+	# Shop rows: soft cards; the little picture sits in a darker tile.
+	_row_style = _flat(Color("101c2e"), 10)
+	_row_style.content_margin_left = 6
+	_row_style.content_margin_right = 6
+	_row_style.content_margin_top = 4
+	_row_style.content_margin_bottom = 4
+	_row_hover = _restyle(_row_style, Color("152843"))
+	_icon_tile = _flat(Color("0a1422"), 8)
+	_icon_tile.content_margin_left = 6
+	_icon_tile.content_margin_right = 6
+	_icon_tile.content_margin_top = 3
+	_icon_tile.content_margin_bottom = 3
 	return th
+
+
+func _flat(c: Color, radius: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(radius)
+	s.anti_aliasing = true
+	return s
+
+
+func _restyle(s: StyleBoxFlat, c: Color) -> StyleBoxFlat:
+	var d := s.duplicate() as StyleBoxFlat
+	d.bg_color = c
+	return d
 
 
 func _build_ui() -> void:
@@ -1355,13 +1411,11 @@ func _build_ui() -> void:
 
 	# Top bar. Dragging it moves the window (needed when borderless).
 	top_bar = PanelContainer.new()
-	var bar_style := StyleBoxFlat.new()
-	bar_style.bg_color = Color("0b1322")
-	bar_style.set_corner_radius_all(0)
-	bar_style.content_margin_left = 8
-	bar_style.content_margin_right = 4
-	bar_style.content_margin_top = 2
-	bar_style.content_margin_bottom = 2
+	var bar_style := _flat(Color("0b1322"), 12)
+	bar_style.content_margin_left = 12
+	bar_style.content_margin_right = 6
+	bar_style.content_margin_top = 4
+	bar_style.content_margin_bottom = 4
 	top_bar.add_theme_stylebox_override("panel", bar_style)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	top_bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
@@ -1374,6 +1428,7 @@ func _build_ui() -> void:
 	top_bar.add_child(top)
 	title_label = Label.new()
 	title_label.text = "><> fishy"
+	title_label.theme_type_variation = "Mono"
 	title_label.add_theme_color_override("font_color", Color("5fb3d9"))
 	title_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(title_label)
@@ -1390,10 +1445,11 @@ func _build_ui() -> void:
 	money_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(money_row)
 	money_label = Label.new()
+	money_label.add_theme_font_override("font", ui_bold)
 	money_label.add_theme_color_override("font_color", Color("ffd84d"))
 	money_row.add_child(money_label)
 	rate_label = Label.new()
-	rate_label.add_theme_color_override("font_color", Color("7fcf9f"))
+	rate_label.add_theme_color_override("font_color", Color("7fdbff"))
 	rate_label.tooltip_text = "About how much your tank earns per second."
 	rate_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	money_row.add_child(rate_label)
@@ -1411,7 +1467,7 @@ func _build_ui() -> void:
 	goal_label.add_theme_color_override("font_color", Color("9fc7e0"))
 	goal_row.add_child(goal_label)
 	goal_bar = _make_bar(Color("3fbf7f"))
-	goal_bar.custom_minimum_size = Vector2(140, 7)
+	goal_bar.custom_minimum_size = Vector2(140, 6)
 	goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	goal_row.add_child(goal_bar)
 	goal_left_label = Label.new()
@@ -1429,15 +1485,19 @@ func _build_ui() -> void:
 	settings_button = _make_button("\u2261", _toggle_settings)
 	settings_button.tooltip_text = "Settings (Esc)"
 	top.add_child(settings_button)
-	min_button = _make_button("_", _minimize)
+	min_button = _make_button("–", _minimize)
 	min_button.tooltip_text = "Minimize"
 	top.add_child(min_button)
-	close_button = _make_button("x", _close_pressed)
+	close_button = _make_button("×", _close_pressed)
 	close_button.tooltip_text = "Save and quit"
 	top.add_child(close_button)
 	for b in [shop_button, pin_button, help_button, settings_button, min_button, close_button]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.custom_minimum_size.x = 26
+		var look: Dictionary = _ghost_close if b == close_button else _ghost
+		for state in look:
+			b.add_theme_stylebox_override(state, look[state])
+		b.add_theme_color_override("font_color", Color("b8d4e8"))
 
 	# Tiny windows: the goal as a thin line under the top bar.
 	goal_line = _make_bar(Color("3fbf7f"))
@@ -1457,12 +1517,8 @@ func _build_ui() -> void:
 	left_vb.add_theme_constant_override("separation", 6)
 	body.add_child(left_vb)
 	side_panel = PanelContainer.new()
-	var side_style := StyleBoxFlat.new()
-	side_style.bg_color = Color("0b1322")
-	side_style.border_color = Color("1b3247")
-	side_style.set_border_width_all(1)
-	side_style.set_corner_radius_all(0)
-	side_style.set_content_margin_all(8)
+	var side_style := _flat(Color("0b1322"), 12)
+	side_style.set_content_margin_all(10)
 	side_panel.add_theme_stylebox_override("panel", side_style)
 	side_panel.visible = false
 	body.add_child(side_panel)
@@ -1496,10 +1552,10 @@ func _build_ui() -> void:
 
 	# The tool bar under the tank: food, cleaning, the message line, fish list, Fishdex.
 	dock_bar = PanelContainer.new()
-	var dock_style := StyleBoxFlat.new()
-	dock_style.bg_color = Color("0b1322")
-	dock_style.set_corner_radius_all(0)
-	dock_style.set_content_margin_all(3)
+	var dock_style := _flat(Color("0b1322"), 12)
+	dock_style.set_content_margin_all(4)
+	dock_style.content_margin_left = 6
+	dock_style.content_margin_right = 6
 	dock_bar.add_theme_stylebox_override("panel", dock_style)
 	left_vb.add_child(dock_bar)
 	var info_row := HBoxContainer.new()
@@ -1599,6 +1655,7 @@ func _build_ui() -> void:
 	shop_sections.upgrades = up_sec
 	for g in UPGRADE_GROUPS:
 		var gl := _hint_label(String(g[0]))
+		gl.add_theme_font_override("font", ui_bold)
 		gl.add_theme_color_override("font_color", Color("a9c6da"))
 		up_sec.add_child(gl)
 		var flow := _shop_flow()
@@ -1649,12 +1706,10 @@ func _build_ui() -> void:
 
 	# First-time tip bubble, just under the top bar.
 	tip_box = PanelContainer.new()
-	var tip_style := StyleBoxFlat.new()
-	tip_style.bg_color = Color("0f2a22")
+	var tip_style := _flat(Color("0f2a22"), 12)
 	tip_style.border_color = Color("3fbf7f")
 	tip_style.set_border_width_all(1)
-	tip_style.set_corner_radius_all(0)
-	tip_style.set_content_margin_all(10)
+	tip_style.set_content_margin_all(12)
 	tip_box.add_theme_stylebox_override("panel", tip_style)
 	tip_box.anchor_left = 0.5
 	tip_box.anchor_right = 0.5
@@ -1700,7 +1755,7 @@ func _build_ui() -> void:
 	help_card = HelpCard.new()
 	help_card.tips_reset_requested.connect(_reset_tips)
 	help_card.whats_new_requested.connect(func():
-		_queue_card("-- what's new --", Changelog.text_since("", 3), "Close", true))
+		_queue_card("What's new", Changelog.text_since("", 3), "Close", true))
 	add_child(help_card)
 
 	settings_panel = SettingsPanel.new()
@@ -1780,16 +1835,20 @@ func _shop_row(cb: Callable, parent: Control, icon_chars: int) -> Button:
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(hb)
 	var icon := Label.new()
+	icon.theme_type_variation = "Mono"
+	icon.add_theme_stylebox_override("normal", _icon_tile)
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(icon)
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", -3)
+	vb.add_theme_constant_override("separation", -2)
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(vb)
 	var name_l := Label.new()
+	name_l.add_theme_font_override("font", ui_bold)
 	name_l.clip_text = true
 	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vb.add_child(name_l)
@@ -1800,7 +1859,7 @@ func _shop_row(cb: Callable, parent: Control, icon_chars: int) -> Button:
 	vb.add_child(sub)
 	var b := _make_button("", cb)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hb.add_child(b)
 	row.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not b.disabled:
@@ -1816,7 +1875,7 @@ func _set_row(b: Button, icon: String, icon_color: Color, name: String, sub: Str
 	r.icon.text = icon
 	r.icon.add_theme_color_override("font_color", icon_color)
 	r.name.text = name
-	r.name.add_theme_color_override("font_color", Color("8aa8bf") if locked else Color("e6f2ff"))
+	r.name.add_theme_color_override("font_color", Color("a9c6da") if locked else Color("e6f2ff"))
 	r.sub.text = sub
 	r.sub.visible = sub != "" and wide
 	b.text = price
@@ -1844,12 +1903,8 @@ func _make_bar(fill: Color) -> ProgressBar:
 	pb.min_value = 0.0
 	pb.max_value = 1.0
 	pb.step = 0.0
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color("14263a")
-	back.set_corner_radius_all(0)
-	var front := StyleBoxFlat.new()
-	front.bg_color = fill
-	front.set_corner_radius_all(0)
+	var back := _flat(Color("16283f"), 3)
+	var front := _flat(fill, 3)
 	pb.add_theme_stylebox_override("background", back)
 	pb.add_theme_stylebox_override("fill", front)
 	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1962,21 +2017,23 @@ func _refresh_tabs() -> void:
 		b.text = label
 		b.tooltip_text = "Something here is affordable.\nTab: next shop tab" if dot and not on_tab(t) else "Tab: next shop tab"
 		var on: bool = on_tab(t)
+		var look: Dictionary = _tabs["on" if on else ("buy" if dot else "off")]
 		for state in ["normal", "hover", "pressed"]:
-			if on:
-				b.add_theme_stylebox_override(state, _tab_on_tight if compact else _tab_on)
-			elif compact:
-				b.add_theme_stylebox_override(state, _compact_btn.get(state, _compact_btn.normal))
-			else:
-				b.remove_theme_stylebox_override(state)
-		b.add_theme_color_override("font_color", Color("ffffff") if on else (Color("b8ffd6") if dot else Color("a9c6da")))
+			b.add_theme_stylebox_override(state, look.tight[state] if compact else look[state])
+		var fc := Color("070b14") if on else (Color("b8ffd6") if dot else Color("b8d4e8"))
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(c, fc)
 	# Tiny windows: the shop button glows when there's something to buy.
 	if any_buy:
-		shop_button.add_theme_stylebox_override("normal", _afford_tight.normal)
-		shop_button.add_theme_color_override("font_color", Color("b8ffd6"))
+		shop_button.add_theme_stylebox_override("normal", _afford_pill.normal)
+		shop_button.add_theme_stylebox_override("hover", _afford_pill.hover)
+		shop_button.add_theme_color_override("font_color", Color("052e1e"))
+		shop_button.add_theme_color_override("font_hover_color", Color("052e1e"))
 	else:
-		shop_button.add_theme_stylebox_override("normal", _compact_btn.normal)
-		shop_button.remove_theme_color_override("font_color")
+		shop_button.add_theme_stylebox_override("normal", _ghost.normal)
+		shop_button.add_theme_stylebox_override("hover", _ghost.hover)
+		shop_button.add_theme_color_override("font_color", Color("b8d4e8"))
+		shop_button.remove_theme_color_override("font_hover_color")
 	shop_button.tooltip_text = "Open the shop (S)" + ("
 Something there is affordable." if any_buy else "")
 
@@ -1997,7 +2054,7 @@ func _section_has_buy(node: Node) -> bool:
 
 func _section_label(text: String) -> Label:
 	var l := Label.new()
-	l.text = "-- " + text + " --"
+	l.text = text
 	l.add_theme_color_override("font_color", Color("7a98b0"))
 	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_floating_labels.append(l)
@@ -2191,6 +2248,8 @@ func _apply_settings() -> void:
 	# Text and tank size.
 	var s := float(v.ui_scale)
 	theme.default_font_size = int(round(15.0 * s))
+	theme.set_font_size("font_size", "Title", int(round(18.0 * s)))
+	theme.set_font_size("font_size", "Heading", int(round(15.0 * s)))
 	for l in _section_labels:
 		l.add_theme_font_size_override("font_size", int(round(13.0 * s)))
 	tank.base_font_size = int(round(16.0 * s))
@@ -2264,7 +2323,7 @@ func _style_for_size(small: bool, scale: float) -> void:
 	fish_section_label.visible = not small
 	food_label.visible = not small
 	fishdex_button.visible = not small
-	money_label.add_theme_font_size_override("font_size", int(round((16.0 if small else 20.0) * scale)))
+	money_label.add_theme_font_size_override("font_size", int(round((17.0 if small else 22.0) * scale)))
 	rate_label.add_theme_font_size_override("font_size", int(round((13.0 if small else 15.0) * scale)))
 	for l in [goal_label, goal_left_label, stats_label]:
 		l.add_theme_font_size_override("font_size", int(round(13.0 * scale)))
@@ -2278,28 +2337,31 @@ func _style_for_size(small: bool, scale: float) -> void:
 	info_label.custom_minimum_size.y = 16 if small else 20
 	# The top bar's buttons and the price buttons in rows are always tight;
 	# the rest only in small windows.
-	var tight: Array = [shop_button, pin_button, help_button, settings_button, min_button, close_button] + row_parts.keys()
-	var loose: Array = [undo_button, fish_list_button, fishdex_button, food_button, clean_button, pearl_button, buy_mode_button] + tab_buttons.values()
-	for b in tight + loose:
+	var loose: Array = [undo_button, fish_list_button, fishdex_button, food_button, clean_button, pearl_button, buy_mode_button]
+	for b in loose:
 		for state in _compact_btn:
-			if small or b in tight:
+			if small:
 				b.add_theme_stylebox_override(state, _compact_btn[state])
 			else:
 				b.remove_theme_stylebox_override(state)
+	for b in row_parts:
+		for state in _pill_btn:
+			b.add_theme_stylebox_override(state, _pill_btn[state])
 	# That reset the green "you can afford it" look; put it back right away,
 	# or prices flicker while the window is being resized.
 	for rb in row_parts:
 		_mark_affordable(rb)
 	_refresh_tabs()
 	var char_w: float = font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, theme.default_font_size).x
-	_row_style.content_margin_top = 1 if small else 3
-	_row_style.content_margin_bottom = 1 if small else 3
+	var digit_w: float = ui_font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, theme.default_font_size).x
+	_row_style.content_margin_top = 2 if small else 4
+	_row_style.content_margin_bottom = 2 if small else 4
 	_row_hover.content_margin_top = _row_style.content_margin_top
 	_row_hover.content_margin_bottom = _row_style.content_margin_bottom
 	for b in row_parts:
 		var r: Dictionary = row_parts[b]
-		b.custom_minimum_size.x = ceil(11.0 * char_w)
-		r.icon.custom_minimum_size.x = ceil(r.icon_w * char_w)
+		b.custom_minimum_size.x = ceil(7.0 * digit_w) + 24.0
+		r.icon.custom_minimum_size.x = ceil(r.icon_w * char_w) + 12.0
 		r.sub.add_theme_font_size_override("font_size", int(round(13.0 * scale)))
 	_fit_popups()
 
@@ -2318,7 +2380,7 @@ func _fit_popups() -> void:
 	# Rows side by side under a wide tank; one column in the sidebar and pop-up.
 	var cols := 1
 	if not compact and not wide:
-		cols = clampi(int((size.x - 16.0) / (250.0 * float(settings.values.ui_scale))), 1, 4)
+		cols = clampi(int((size.x - 16.0) / (300.0 * float(settings.values.ui_scale))), 1, 4)
 	for g in shop_grids:
 		g.columns = cols
 	info_card.max_width = size.x - 40.0
@@ -2996,21 +3058,18 @@ func _fmt_rate(r: float) -> String:
 
 
 # In the pop-up shop every style keeps the tight padding.
+# Prices you can afford are solid green pills with dark text; the rest
+# stay dark. Only shop rows use this.
 func _mark_affordable(b: Button) -> void:
-	var tight := compact or row_parts.has(b)
+	var look: Dictionary = _pill_btn if b.disabled else _afford_pill
+	for state in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, look[state])
 	if b.disabled:
-		for state in ["normal", "hover"]:
-			if tight:
-				b.add_theme_stylebox_override(state, _compact_btn[state])
-			else:
-				b.remove_theme_stylebox_override(state)
-		b.remove_theme_color_override("font_color")
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.remove_theme_color_override(c)
 	else:
-		if row_parts.has(b) and not b.text.begins_with(">"):
-			b.text = "> " + b.text
-		b.add_theme_stylebox_override("normal", _afford_tight.normal if tight else _afford_normal)
-		b.add_theme_stylebox_override("hover", _afford_tight.hover if tight else _afford_hover)
-		b.add_theme_color_override("font_color", Color("b8ffd6"))
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(c, Color("052e1e"))
 
 
 # ---------------------------------------------------------------- save / load
@@ -3175,7 +3234,7 @@ func _convert_old_plecos(n: int) -> void:
 	var msg := "Algae eaters are fish now: %d joined your tank." % added if added > 0 else ""
 	if refund > 0.0:
 		msg += (" " if msg != "" else "") + "No room for %d, so you got $%s back." % [n - added, Data.fmt(refund)]
-	_queue_card("-- algae eaters --", msg + "\nThey graze grime off the glass, and the grime feeds them.")
+	_queue_card("Algae eaters", msg + "\nThey graze grime off the glass, and the grime feeds them.")
 
 
 func _offline_earnings(secs: float) -> void:
@@ -3267,7 +3326,7 @@ func _offline_earnings(secs: float) -> void:
 	if dirt_after - dirt_before > 0.05:
 		lines.append("The tank got dirtier: %d%% now. Press W to clean." % int(round(dirt_after * 100.0)))
 	_fit_popups()
-	_queue_card("-- while you were away --", "\n".join(lines))
+	_queue_card("While you were away", "\n".join(lines))
 	_say("You were away %s. Your fish made $%s." % [Data.fmt_time(secs), Data.fmt(earned)])
 
 
@@ -3294,7 +3353,7 @@ func _refresh_fish_list() -> void:
 				"MAX" if f.level >= Data.MAX_LEVEL else str(f.level),
 				"#".repeat(bars), "-".repeat(6 - bars), Data.fmt(tank.fish_value(f)), mark],
 		})
-	fish_list.update_rows("-- your fish  %d/%d --" % [tank.room_used(), capacity()], rows)
+	fish_list.update_rows("Your fish  %d/%d" % [tank.room_used(), capacity()], rows)
 
 
 # ---------------------------------------------------------------- stats
@@ -3346,7 +3405,7 @@ func _show_stats() -> void:
 		row.call("Best fish", "" if best == null else "%s, lv %d" % [fish_title(best), best.level]),
 	]
 	_fit_popups()
-	info_card.open("-- stats --", "\n".join(lines), "Close", true)
+	info_card.open("Stats", "\n".join(lines), "Close", true)
 
 
 # ---------------------------------------------------------------- backups, export, import
@@ -3474,7 +3533,7 @@ func _check_whats_new(returning: bool) -> void:
 		var since := seen if seen != "" else "0.2.0"
 		var body := Changelog.text_since(since)
 		if body != "":
-			_queue_card("-- what's new in v%s --" % current, body, "Nice!", true)
+			_queue_card("What's new in v%s" % current, body, "Nice!", true)
 	if seen != current:
 		settings.values.seen_version = current
 		settings.save_file()

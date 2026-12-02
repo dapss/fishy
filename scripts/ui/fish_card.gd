@@ -46,6 +46,7 @@ func _ready() -> void:
 	panel.add_child(vb)
 
 	_title = Label.new()
+	_title.theme_type_variation = "Mono"     # the fish's ASCII picture is in it
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_title)
 

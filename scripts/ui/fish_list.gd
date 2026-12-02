@@ -37,7 +37,7 @@ func _ready() -> void:
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_color_override("font_color", Color("5fb3d9"))
+	_title.theme_type_variation = "Title"
 	vb.add_child(_title)
 
 	_scroll = ScrollContainer.new()
@@ -70,6 +70,7 @@ func update_rows(title: String, rows: Array) -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.theme_type_variation = "MonoButton"   # lined-up columns and ASCII fish
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var idx := _buttons.size()

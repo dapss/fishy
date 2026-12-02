@@ -92,9 +92,9 @@ func _ready() -> void:
 	panel.add_child(_outer)
 
 	var title := Label.new()
-	title.text = "-- settings --"
+	title.text = "Settings"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("5fb3d9"))
+	title.theme_type_variation = "Title"
 	_outer.add_child(title)
 
 	# Tabs, like the shop: only the open one's page shows (Tab switches).
@@ -285,6 +285,12 @@ func set_tab(t: String) -> void:
 				b.add_theme_stylebox_override(state, st)
 			else:
 				b.remove_theme_stylebox_override(state)
+		# The open tab is a light pill: dark text on it.
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			if k == t:
+				b.add_theme_color_override(c, Color("070b14"))
+			else:
+				b.remove_theme_color_override(c)
 	_scroll.scroll_vertical = 0
 	_fit.call_deferred()
 

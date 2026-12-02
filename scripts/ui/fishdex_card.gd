@@ -39,7 +39,7 @@ func _ready() -> void:
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_color_override("font_color", Color("5fb3d9"))
+	_title.theme_type_variation = "Title"
 	vb.add_child(_title)
 	_summary = Label.new()
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -61,8 +61,8 @@ func _ready() -> void:
 	_legend.add_theme_color_override("font_color", Color("8fb8d0"))
 	inner.add_child(_legend)
 	var vhead := Label.new()
-	vhead.text = "VISITORS"
-	vhead.add_theme_color_override("font_color", Color("5fb3d9"))
+	vhead.text = "Visitors"
+	vhead.theme_type_variation = "Heading"
 	inner.add_child(vhead)
 	_visitors = Label.new()
 	_visitors.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -124,6 +124,7 @@ func _make_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var icon := Label.new()
+	icon.theme_type_variation = "Mono"
 	icon.custom_minimum_size.x = 110
 	icon.clip_text = true
 	row.add_child(icon)

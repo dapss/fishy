@@ -48,7 +48,7 @@ func _ready() -> void:
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_color_override("font_color", Color("e8f4ff"))
+	_title.theme_type_variation = "Title"
 	vb.add_child(_title)
 
 	_scroll = ScrollContainer.new()

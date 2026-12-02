@@ -41,7 +41,7 @@ func _ready() -> void:
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_color_override("font_color", Color("5fb3d9"))
+	_title.theme_type_variation = "Title"
 	vb.add_child(_title)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -90,7 +90,7 @@ func _fit() -> void:
 func open(info: Dictionary, current: String, self_update: bool) -> void:
 	_page = info.get("page", "")
 	_self_update = self_update and str(info.get("url", "")) != ""
-	_title.text = "-- fishy v%s is out --" % info.version
+	_title.text = "fishy v%s is out" % info.version
 	var notes := _clean_notes(str(info.get("notes", "")))
 	_body.text = "You have v%s. Your fish and coins stay as they are.%s" % [current, ("\n\nWhat's new:\n" + notes) if notes != "" else ""]
 	_update.text = "Update and restart" if _self_update else "Open download page"
