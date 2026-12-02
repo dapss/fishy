@@ -5,6 +5,13 @@ extends RefCounted
 
 const ENTRIES := [
 	{
+		"version": "0.8.1",
+		"notes": [
+			"Any named fish can come along when you move, in a travel bag: big fish take 2 or 3 slots, and Old friends makes the bag bigger.",
+			"Fish that come along get a free pack of their food. Only small fish open up the shop, and a starter guppy is always waiting.",
+		],
+	},
+	{
 		"version": "0.8.0",
 		"notes": [
 			"A new modern look: rounded cards and buttons, clearer text, and prices you can afford shown as green pills.",
